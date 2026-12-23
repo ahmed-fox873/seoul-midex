@@ -1,0 +1,62 @@
+[
+  {
+    "name": "Ras Gharib",
+    "outlet": [
+      33.0371,
+      28.4351
+    ],
+    "L_km": 55.2,
+    "z_outlet": 0,
+    "z_max": 1142,
+    "S": 0.0207,
+    "tc_min": 389
+  },
+  {
+    "name": "Hurghada",
+    "outlet": [
+      33.9063,
+      27.2285
+    ],
+    "L_km": 54.6,
+    "z_outlet": 0,
+    "z_max": 1687,
+    "S": 0.0309,
+    "tc_min": 330
+  },
+  {
+    "name": "Safaga",
+    "outlet": [
+      33.9986,
+      26.7083
+    ],
+    "L_km": 20.9,
+    "z_outlet": 0,
+    "z_max": 597,
+    "S": 0.0285,
+    "tc_min": 163
+  },
+  {
+    "name": "Quseir",
+    "outlet": [
+      34.8653,
+      26.3
+    ],
+    "L_km": 84.3,
+    "z_outlet": 0,
+    "z_max": 592,
+    "S": 0.007,
+    "tc_min": 817
+  },
+  {
+    "name": "Marsa Matruh",
+    "outlet": [
+      26.8292,
+      31.45
+    ],
+    "L_km": 60.3,
+    "z_outlet": 0,
+    "z_max": 182,
+    "S": 0.003,
+    "tc_min": 873
+  }
+]
