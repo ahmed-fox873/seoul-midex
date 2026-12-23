@@ -72,6 +72,27 @@ export function Transect({ lang }: { lang: 'ar' | 'en' }) {
   )
 }
 
+/** The day the series was computed, on the panel and not only in the data: a reader should never
+ *  have to guess whether a change series is current. No stamp, no chart: ChangeLine needs points. */
+function SeriesStamp({ ar }: { ar: boolean }) {
+  const raw = (rainline as { retrieved?: string | null }).retrieved
+  if (!raw) return null
+  const d = new Date(raw)
+  const M = ar
+    ? ['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر']
+    : ['January','February','March','April','May','June','July','August','September','October','November','December']
+  const day = `${String(d.getUTCDate()).padStart(2, '0')} ${M[d.getUTCMonth()]} ${d.getUTCFullYear()}`
+  const hh = String(d.getUTCHours()).padStart(2, '0')
+  const mm = String(d.getUTCMinutes()).padStart(2, '0')
+  return (
+    <p className="cap-src">
+      {ar ? 'السلسلة محسوبة على قراءة ' : 'series computed from the reading of '}
+      {day} · {hh}:{mm} UTC
+      {ar ? ' — نافذتان على الساعات نفسها التي يجمعها الجدول أعلاه.' : ' — two windows on the same hours the table above sums.'}
+    </p>
+  )
+}
+
 /** What it was and what it became: rain along the same line, past 24 hours against the next 24.
  *  Both series come from the same hourly grid the ranked table sums, so the two agree by construction
  *  and neither is a forecast dressed as a measurement. When both are zero the chart says so in words
@@ -110,6 +131,7 @@ function ChangeLine({ ar }: { ar: boolean }) {
           <text key={t} x={x(t)} y={H - 8} textAnchor={t === 0 ? (ar ? 'end' : 'start') : t === maxKm ? (ar ? 'start' : 'end') : 'middle'} className="tick">{ar ? `${t} كم` : `${t} km`}</text>
         ))}
       </svg>
+      <SeriesStamp ar={ar} />
       <p className="cap-src">{allZero
         ? (ar ? 'تقدير النموذج صفر على كل نقطة من هذا الخط، في الـ24 ساعة الماضية وفي الـ24 القادمة: الخطّان منطبقان على الصفر.' : 'The model estimate is zero at every point on this line, over the past 24 hours and over the next 24: both lines sit on zero.')
         : (ar ? `عند رأس الحوض: ${head.past.toFixed(1)} مم في الـ24 الماضية، و${head.next.toFixed(1)} مم في القادمة.` : `At the catchment head: ${head.past.toFixed(1)} mm in the past 24 hours, ${head.next.toFixed(1)} mm in the next.`)}</p>

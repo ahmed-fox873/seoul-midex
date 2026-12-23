@@ -45,6 +45,16 @@ is how this handover got here.
   `src/data/snapshot.json`, so the page reads a dated snapshot instead of calling the API on load.
 
 ---
+
+## A token value can surface in the agent's own tool output
+
+On 23 December, extracting a freshly created fine-grained token out of the new-token page printed the
+value into the build agent's tool result once (the page keeps it in a hidden input, and a debugging
+`head` of the raw result showed it). It was deleted within four minutes and the API answered 401 with
+it afterwards, so nothing was exposed beyond that agent's own transcript. The next agent will do the
+same extraction: read the value with a single `execute-js` call that returns it, write it straight to
+a file with `jq -r '.structured'`, and never print or `head` that file. Prefer the raw response's
+structured field, not the whole JSON envelope.
 # Seoul Midex — state after publish of build db353f4 (23 Dec 2026, 11:43 EET)
 
 ## Live

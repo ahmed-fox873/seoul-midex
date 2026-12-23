@@ -18,9 +18,13 @@ for (let i = 1; i < N; i++) {
 }
 const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat.join(',')}&longitude=${lon.join(',')}` +
   `&hourly=precipitation&past_days=1&forecast_days=2&timezone=UTC`
-const r = await fetch(url)
-if (!r.ok) { console.error('HTTP', r.status); process.exit(1) }
-const j = await r.json()
+// The box that builds this may be out of the API's daily quota while a browser is not, and a
+// browser fetch is a different address. RAINLINE_RAW names a saved response body, so the same
+// derivation runs on bytes fetched elsewhere and nothing here is retyped by hand.
+const raw = process.env.RAINLINE_RAW
+const r = raw ? null : await fetch(url)
+if (r && !r.ok) { console.error('HTTP', r.status); process.exit(1) }
+const j = raw ? JSON.parse(fs.readFileSync(raw, 'utf8')) : await r.json()
 const list = Array.isArray(j) ? j : [j]
 const times = list[0].hourly.time
 const nowIdx = times.findIndex((t) => new Date(t + 'Z').getTime() > Date.now())
