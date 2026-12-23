@@ -1,0 +1,114 @@
+// Publish the built single-file page AND everything it references, in one atomic commit.
+// Ten separate PUTs is a publish that half-succeeds: nine files land, the tenth times out, and the
+// page renders with a font missing and no error to say so. One tree + one commit cannot half-apply.
+//
+//   GITHUB_TOKEN=... node scripts/publish.mjs            # real publish
+//   node scripts/publish.mjs --dry-run                   # print the manifest, touch nothing
+//
+// Token: fine-grained, scoped to this repository, Contents read and write. Never printed.
+import fs from 'node:fs'
+import path from 'node:path'
+
+const OWNER = 'ahmed-fox873'
+const REPO = 'seoul-midex'
+const BRANCH = 'main'
+const PAGE = 'dist-inline/index.html'
+const API = 'https://api.github.com'
+
+const dry = process.argv.includes('--dry-run')
+const token = process.env.GITHUB_TOKEN || ''
+
+const html = fs.readFileSync(PAGE, 'utf8')
+const marker = (html.match(/<!-- build ([0-9a-f]{7}) · inlined ([^>]+?) -->/) || [])
+if (!marker.length) throw new Error('no build marker in ' + PAGE)
+const build = marker[1]
+
+// Every relative src/href the page references, plus every font the CSS names.
+const refs = new Set()
+for (const m of html.matchAll(/(?:src|href)="(?!https?:|data:|#|\/\/)([^"]+)"/g)) refs.add(m[1])
+for (const m of html.matchAll(/url\(['"]?([^'")]+\.woff2)['"]?\)/g)) refs.add(m[1])
+const files = [{ path: 'index.html', local: PAGE }]
+for (const r of refs) {
+  const rel = r.replace(/^\.\//, '')
+  const local = path.join('dist', rel)
+  if (!fs.existsSync(local)) throw new Error(`the built page references ${r} but ${local} does not exist`)
+  files.push({ path: rel, local })
+}
+
+const total = files.reduce((s, f) => s + fs.statSync(f.local).size, 0)
+console.log(`build ${build}: ${files.length} files, ${(total / 1024).toFixed(0)} kB`)
+for (const f of files) console.log(`  ${f.path.padEnd(44)} ${(fs.statSync(f.local).size / 1024).toFixed(1)} kB`)
+if (dry) { console.log('\n--dry-run: nothing sent'); process.exit(0) }
+if (!token) { console.error('\nGITHUB_TOKEN is not set'); process.exit(1) }
+
+const gh = async (method, url, body) => {
+  const r = await fetch(API + url, {
+    method,
+    headers: {
+      Authorization: `Bearer ${token}`,
+      Accept: 'application/vnd.github+json',
+      'Content-Type': 'application/json',
+      'User-Agent': 'midex-seoul-publish',
+    },
+    body: body ? JSON.stringify(body) : undefined,
+  })
+  const j = await r.json().catch(() => ({}))
+  if (!r.ok) throw new Error(`${method} ${url} -> ${r.status} ${j.message || ''}`)
+  return j
+}
+
+// Pre-flight: the token must be able to push, and must be scoped to this one repository.
+const repo = await gh('GET', `/repos/${OWNER}/${REPO}`)
+if (!repo.permissions?.push) throw new Error('token cannot push to this repository')
+console.log(`token ok (push true), repo ${repo.full_name}, default ${repo.default_branch}`)
+
+const head = await gh('GET', `/repos/${OWNER}/${REPO}/git/ref/heads/${BRANCH}`)
+const baseSha = head.object.sha
+const baseCommit = await gh('GET', `/repos/${OWNER}/${REPO}/git/commits/${baseSha}`)
+
+const tree = []
+for (const f of files) {
+  const content = fs.readFileSync(f.local)
+  const blob = await gh('POST', `/repos/${OWNER}/${REPO}/git/blobs`, {
+    content: content.toString('base64'),
+    encoding: 'base64',
+  })
+  tree.push({ path: f.path, mode: '100644', type: 'blob', sha: blob.sha })
+}
+const newTree = await gh('POST', `/repos/${OWNER}/${REPO}/git/trees`, { base_tree: baseCommit.tree.sha, tree })
+const commit = await gh('POST', `/repos/${OWNER}/${REPO}/git/commits`, {
+  message: `Publish build ${build}: page and every asset it references, one atomic commit`,
+  tree: newTree.sha,
+  parents: [baseSha],
+})
+await gh('PATCH', `/repos/${OWNER}/${REPO}/git/refs/heads/${BRANCH}`, { sha: commit.sha, force: false })
+console.log(`committed ${commit.sha.slice(0, 10)}`)
+
+// Verification: the served page must be this build, and every asset it names must answer 200.
+const url = `https://${OWNER}.github.io/${REPO}/?v=${build}`
+let served = ''
+for (let i = 0; i < 24; i++) {
+  const r = await fetch(url, { headers: { 'Cache-Control': 'no-cache' } })
+  served = await r.text()
+  if (served.includes(`build ${build}`)) break
+  await new Promise((res) => setTimeout(res, 5000))
+}
+if (!served.includes(`build ${build}`)) throw new Error(`served page is not build ${build} after 2 minutes`)
+const sha256 = (await import('node:crypto')).createHash('sha256').update(served).digest('hex')
+console.log(`served ok: ${served.length} bytes, sha256 ${sha256.slice(0, 16)}, marker build ${build}`)
+
+// The font URLs come out of the SERVED css, not from a guess: a guessed path can pass while the
+// page references another one, and a silent fallback to system fonts is the failure being guarded.
+const fontUrls = [...served.matchAll(/url\(['"]?([^'")]+\.woff2)['"]?\)/g)].map((m) => m[1])
+if (!fontUrls.length) throw new Error('no font URLs in the served page')
+const base = `https://${OWNER}.github.io/${REPO}/`
+let checked = 0
+for (const u of new Set(fontUrls)) {
+  const full = new URL(u, base).toString()
+  const r = await fetch(full)
+  const ct = r.headers.get('content-type') || ''
+  if (!r.ok) throw new Error(`font ${u} -> ${r.status}`)
+  if (!/woff2|font/.test(ct)) throw new Error(`font ${u} -> content-type ${ct}`)
+  checked++
+}
+console.log(`fonts ok: ${checked} distinct URLs from the served css, all 200`)

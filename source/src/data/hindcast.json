@@ -1,0 +1,37 @@
+[
+  {
+    "name": "Ras Gharib",
+    "peak_24h_mm": 2.8,
+    "peak_end_utc": "2016-10-27T13:00",
+    "event_total_mm": 2.8,
+    "lead_h": 24
+  },
+  {
+    "name": "Hurghada",
+    "peak_24h_mm": 32,
+    "peak_end_utc": "2016-10-27T19:00",
+    "event_total_mm": 32,
+    "lead_h": 24
+  },
+  {
+    "name": "Safaga",
+    "peak_24h_mm": 35.4,
+    "peak_end_utc": "2016-10-27T17:00",
+    "event_total_mm": 35.4,
+    "lead_h": 24
+  },
+  {
+    "name": "Quseir",
+    "peak_24h_mm": 27.8,
+    "peak_end_utc": "2016-10-27T22:00",
+    "event_total_mm": 28.3,
+    "lead_h": 24
+  },
+  {
+    "name": "Marsa Matruh",
+    "peak_24h_mm": 1.8,
+    "peak_end_utc": "2016-10-26T04:00",
+    "event_total_mm": 1.8,
+    "lead_h": 24
+  }
+]
