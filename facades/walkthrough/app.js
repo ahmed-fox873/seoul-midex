@@ -136,11 +136,11 @@ function updateProgress() {
 /* ---------- material library ---------- */
 // every surface gets a real CC0 scan: colour + normal + packed AO/rough/metal
 const MATSPEC = {
-  plaster: { col: 'grey_plaster_col.webp', nrm: 'grey_plaster_nrm.webp', orm: 'grey_plaster_orm.webp', tile: 3.0, tint: 0xf6f1e8, rough: 1.0 },
-  plasterCool: { col: 'grey_plaster_col.webp', nrm: 'grey_plaster_nrm.webp', orm: 'grey_plaster_orm.webp', tile: 3.0, tint: 0xeeebe6, rough: 1.0 },
-  stucco: { col: 'white_stucco_col.webp', nrm: 'white_stucco_nrm.webp', orm: 'white_stucco_orm.webp', tile: 2.6, tint: 0xefe8dc, rough: 1.0 },
-  stone: { col: 'marble_tiles_col.webp', nrm: 'marble_tiles_nrm.webp', orm: 'marble_tiles_orm.webp', tile: 1.6, tint: 0xf6f1e8, rough: 1.0 },
-  travertine: { col: 'marble_tiles_col.webp', nrm: 'marble_tiles_nrm.webp', orm: 'marble_tiles_orm.webp', tile: 2.4, tint: 0xe6d8c2, rough: 1.05 },
+  plaster: { col: 'white_stucco_col.webp', nrm: 'white_stucco_nrm.webp', orm: 'white_stucco_orm.webp', tile: 1.35, tint: 0xf8f4ec, rough: 1.0 },
+  plasterCool: { col: 'white_stucco_col.webp', nrm: 'white_stucco_nrm.webp', orm: 'white_stucco_orm.webp', tile: 1.6, tint: 0xf7f2e9, rough: 1.0 },
+  stucco: { col: 'white_stucco_col.webp', nrm: 'white_stucco_nrm.webp', orm: 'white_stucco_orm.webp', tile: 1.45, tint: 0xf2ece0, rough: 1.0 },
+  stone: { col: 'marble_tiles_col.webp', nrm: 'marble_tiles_nrm.webp', orm: 'marble_tiles_orm.webp', tile: 2.6, tint: 0xf3eee4, rough: 1.0 },
+  travertine: { col: 'marble_tiles_col.webp', nrm: 'marble_tiles_nrm.webp', orm: 'marble_tiles_orm.webp', tile: 3.0, tint: 0xece0cd, rough: 1.05 },
   wood: { col: 'oak_wood_planks_col.webp', nrm: 'oak_wood_planks_nrm.webp', orm: 'oak_wood_planks_orm.webp', tile: 1.5, tint: 0xd8bb95, rough: 1.0 },
   walnut: { col: 'walnut_veneer_col.webp', nrm: 'walnut_veneer_nrm.webp', orm: 'walnut_veneer_orm.webp', tile: 1.1, tint: 0x9a7252, rough: 1.0 },
   linen: { col: 'rough_linen_col.webp', nrm: 'rough_linen_nrm.webp', orm: 'rough_linen_orm.webp', tile: 0.7, tint: 0xd9cdba, rough: 1.0 },
@@ -148,6 +148,7 @@ const MATSPEC = {
   rug: { col: 'rough_linen_col.webp', nrm: 'rough_linen_nrm.webp', orm: 'rough_linen_orm.webp', tile: 1.1, tint: 0xded2bd, rough: 1.0 },
   concrete: { col: 'concrete_col.webp', nrm: 'concrete_nrm.webp', orm: 'concrete_orm.webp', tile: 2.2, tint: 0xcfc8bd, rough: 1.0 },
   granite: { col: 'granite_tile_col.webp', nrm: 'granite_tile_nrm.webp', orm: 'granite_tile_orm.webp', tile: 1.2, tint: 0x8e8b86, rough: 1.0 },
+  foliage: { col: 'leafy_grass_col.webp', nrm: 'leafy_grass_nrm.webp', orm: 'leafy_grass_orm.webp', tile: 0.55, tint: 0x4e7440, rough: 1.0 },
   leather: { col: 'brown_leather_col.webp', nrm: 'brown_leather_nrm.webp', orm: 'brown_leather_orm.webp', tile: 0.8, tint: 0x8a6440, rough: 1.0 },
 };
 
@@ -175,6 +176,9 @@ function startTextures() {
   if (texturesStarted) return;
   texturesStarted = true;
   const HERO = { plaster: 1, stone: 1, wood: 1, granite: 1 };
+/* how much baked AO each surface takes: walls none (a packed AO map on a big
+   plaster plane is what read as grime), floors and timber a little */
+const AO_LEVEL = { plaster: 0, plasterCool: 0, stucco: 0, stone: 0.45, travertine: 0.45, wood: 0.5, walnut: 0.5, granite: 0.4 };
   DEFERRED.forEach(({ mat, spec, name }) => {
     // a map is attached only once its file has actually arrived, so a failed
     // or half-finished download leaves a coloured surface, never a black one
@@ -188,14 +192,17 @@ function startTextures() {
         mat.needsUpdate = true;
       });
     }
-    loadTex(spec.orm, false, (t) => {
-      mat.roughnessMap = t;
-      mat.metalnessMap = t;
-      mat.aoMap = t;
-      mat.aoMapIntensity = 0.85;
-      mat.metalness = 1.0;
-      mat.needsUpdate = true;
-    });
+    const ao = AO_LEVEL[name];
+    if (ao !== 0) {
+      loadTex(spec.orm, false, (t) => {
+        mat.roughnessMap = t;
+        mat.metalnessMap = t;
+        mat.aoMap = t;
+        mat.aoMapIntensity = ao === undefined ? 0.4 : ao;
+        mat.metalness = 1.0;
+        mat.needsUpdate = true;
+      });
+    }
   });
 }
 for (const k in MATSPEC) M[k] = buildMaterial(k, MATSPEC[k]);
@@ -513,7 +520,7 @@ sun.shadow.radius = 2.2;
 scene.add(sun);
 scene.add(sun.target);
 
-const hemi = new THREE.HemisphereLight(0xbcd6ee, 0x6d6152, 0.62);
+const hemi = new THREE.HemisphereLight(0xc3dbf0, 0x9c968c, 0.64);
 scene.add(hemi);
 if (new URLSearchParams(location.search).get('dbg') === '1') {
   const amb = new THREE.AmbientLight(0xffffff, 2.2);
@@ -558,7 +565,7 @@ const shadowMat = new THREE.MeshBasicMaterial({
   opacity: 0.55,
   depthWrite: false,
   polygonOffset: true,
-  polygonOffsetFactor: -2,
+  polygonOffsetFactor: -3,
 });
 
 function contact(x, z, w, d, y, op, rot) {
@@ -567,7 +574,7 @@ function contact(x, z, w, d, y, op, rot) {
   m.material.opacity = op === undefined ? 0.5 : op;
   m.rotation.x = -Math.PI / 2;
   if (rot) m.rotation.z = rot;
-  m.position.set(x, (y === undefined ? 0 : y) + 0.012, z);
+  m.position.set(x, (y === undefined ? 0 : y) + 0.022, z);
   m.renderOrder = 1;
   scene.add(m);
   return m;
@@ -1062,7 +1069,7 @@ function rug(w, d, x, z, y, mat) {
   const g = new THREE.BoxGeometry(w, 0.014, d);
   worldUV(g, TILES[matName(mat || M.rug)] || 1.4);
   const m = meshOf(g, mat || M.rug, { noCast: true });
-  m.position.set(x, (y || 0) + 0.007, z);
+  m.position.set(x, (y || 0) + 0.014, z);
   m.receiveShadow = true;
   scene.add(m);
   return m;
@@ -1142,7 +1149,7 @@ function mirror(x, y, z, w, h, rotY) {
   g.add(fr);
   const gl = new THREE.Mesh(
     new THREE.PlaneGeometry(w, h),
-    new THREE.MeshStandardMaterial({ color: 0xdfe6ea, metalness: 1.0, roughness: 0.05, envMapIntensity: 1.6 })
+    new THREE.MeshStandardMaterial({ color: 0xb9c3ca, metalness: 1.0, roughness: 0.16, envMapIntensity: 0.85 })
   );
   gl.position.z = 0.017;
   g.add(gl);
@@ -1920,107 +1927,169 @@ skirting(7.7, -6.15, 7.7, -11.8, F1);
 /* ============================================================
    BUILDING B — the second house, from the FACADE2 elevation
    24.94 m wide, two storeys, central entrance tower with a
-   hipped roof, mashrabiya panels, balconies on both flanks
+   hipped roof, mashrabiya band, balconies on both flanks.
+   The ground floor is a real, walkable interior.
    ============================================================ */
 
 const B = { X: 20.9, W: 24.94, D: 14.0, g: 4.6, u: 4.6 };
 B.X1 = B.X + B.W;
 B.ZB = -B.D;
-const B1 = B.g;
-const B2 = B.g + B.u;
+const BP = 0.35;            // interior floor level (top of the plinth)
+const BG = BP + B.g;        // first floor level
+const B2 = BG + B.u;        // top of the upper storey
+const BT = 5.6;             // tower width
+const BWG = (B.W - BT) / 2; // wing width
+const BCX = B.X + B.W / 2;  // centre line
 
-/* ---- plinth and body ---- */
+/* ---- plinth ---- */
 {
-  const g = new THREE.BoxGeometry(B.W + 0.8, 0.9, B.D + 0.8);
+  const g = new THREE.BoxGeometry(B.W + 0.8, BP + 0.25, B.D + 0.8);
   worldUV(g, 2.0);
   const m = meshOf(g, M.travertine);
-  m.position.set(B.X + B.W / 2, 0.45, B.ZB / 2);
+  m.position.set(BCX, (BP + 0.25) / 2 - 0.25, B.ZB / 2);
   scene.add(m);
-  const body = new THREE.BoxGeometry(B.W, B2, B.D);
-  worldUV(body, 2.4);
-  const bm = meshOf(body, M.stucco, { noCast: true });
-  bm.position.set(B.X + B.W / 2, 0.9 + B2 / 2, B.ZB / 2);
-  scene.add(bm);
 }
 
-/* ---- window rhythm: three per wing, per floor ---- */
-const BAY = [];
+/* ---- ground floor: floor, walls with a real entrance ---- */
 {
-  const wingW = 9.6;
-  const gap = (B.W - 5.6 - 2 * wingW) / 2;
-  const leftStart = 0;
-  const rightStart = 5.6 + gap + wingW;
-  [leftStart, rightStart].forEach((s) => {
-    for (let i = 0; i < 3; i++) {
-      BAY.push(s + 0.55 + i * (wingW - 1.1) / 2.6);
-    }
-  });
+  const g = new THREE.BoxGeometry(B.W - 0.4, 0.06, B.D - 0.4);
+  worldUV(g, TILES.stone);
+  const m = meshOf(g, M.stone, { noCast: true });
+  m.position.set(BCX, BP - 0.03, B.ZB / 2);
+  scene.add(m);
 }
-const BWIN = 1.35, BH = 2.05;
+{
+  const g = new THREE.BoxGeometry(B.W, 0.24, B.D);
+  worldUV(g, 2.2);
+  const m = meshOf(g, M.plaster, { noCast: true });
+  m.position.set(BCX, BG - 0.12, B.ZB / 2);
+  scene.add(m);
+}
 
-function bwin(cx, cy, arch) {
-  const x = B.X + cx;
+/* front wall: arched entrance in the tower, three windows per wing */
+const B_WING_WIN = [];
+for (let i = 0; i < 3; i++) {
+  const w = 1.35;
+  const span = (BWG - 1.2) / 3;
+  const cx0 = 0.6 + span * i + span / 2;
+  B_WING_WIN.push(cx0);
+  B_WING_WIN.push(B.W - cx0);
+}
+const B_OPENINGS = [];
+B_WING_WIN.forEach((cx) => B_OPENINGS.push({ u0: cx - 0.675, u1: cx + 0.675, v0: 1.3, v1: 3.35 }));
+B_OPENINGS.push({ u0: B.W / 2 - 1.55, u1: B.W / 2 + 1.55, spring: 2.35, crown: 3.35, arch: true });
+addWall(B.X, 0, B.X1, 0, 0.35, B.g, B_OPENINGS, M.stucco, BP, { lvl: 0 });
+addWall(B.X, B.ZB, B.X1, B.ZB, 0.35, B.g, [
+  { u0: 3.0, u1: 9.5, v0: 0.1, v1: 2.9 },
+  { u0: 15.5, u1: 22.0, v0: 0.1, v1: 2.9 },
+  { u0: B.W / 2 - 1.3, u1: B.W / 2 + 1.3, v0: 0.05, v1: 2.55 },
+], M.stucco, BP, { lvl: 0 });
+addWall(B.X, 0, B.X, B.ZB, 0.35, B.g, [], M.stucco, BP, { lvl: 0 });
+addWall(B.X1, 0, B.X1, B.ZB, 0.35, B.g, [], M.stucco, BP, { lvl: 0 });
+
+/* glazing in the wing windows */
+B_WING_WIN.forEach((cx) => {
   const g = new THREE.Group();
-  g.position.set(x, cy, -0.06);
+  g.position.set(B.X + cx, BP + 1.3, 0.02);
+  const pane = new THREE.Mesh(new THREE.PlaneGeometry(1.35, 2.05), M.glass);
+  pane.position.y = 1.025;
+  pane.renderOrder = 2;
+  g.add(pane);
+  const mv = meshOf(new THREE.BoxGeometry(0.045, 2.05, 0.05), M.blackMetal, { noCast: true });
+  mv.position.set(0, 1.025, 0.03);
+  g.add(mv);
+  scene.add(g);
+});
+
+/* the entrance: frame, two leaves that stand open, threshold */
+{
+  const dx = BCX;
+  const jamb = 0.1;
+  [-1, 1].forEach((s) => {
+    const j = meshOf(new THREE.BoxGeometry(jamb, 2.9, 0.45), M.travertine);
+    j.position.set(dx + s * 1.55, BP + 1.45, 0);
+    scene.add(j);
+  });
+  const head = meshOf(new THREE.BoxGeometry(3.2, 0.14, 0.45), M.travertine);
+  head.position.set(dx, BP + 2.62, 0);
+  scene.add(head);
+  // leaves stand open against the reveal, so the doorway is walkable
+  [-1, 1].forEach((s) => {
+    const pivot = new THREE.Group();
+    pivot.position.set(dx + s * 1.42, 0, -0.16);
+    pivot.rotation.y = s * 1.72;
+    scene.add(pivot);
+    const leaf = meshOf(roundedBox(1.38, 2.55, 0.065, 0.01), M.darkWood);
+    leaf.position.set(-s * 0.69, BP + 1.28, 0);
+    pivot.add(leaf);
+    const hd = cyl(0.016, 0.016, 0.26, 10, M.brass, 0.3);
+    hd.rotation.x = Math.PI / 2;
+    hd.position.set(-s * 1.30, BP + 1.05, 0.09);
+    pivot.add(hd);
+  });
+  // threshold and a mat
+  const th = meshOf(new THREE.BoxGeometry(3.3, 0.06, 0.5), M.travertine, { noCast: true });
+  th.position.set(dx, BP - 0.02, -0.02);
+  scene.add(th);
+}
+
+/* ---- interior light: the hall and the two wings ---- */
+roomLight(BCX, BG - 1.0, -4.2, 22, 0xffd2a4, 11);
+roomLight(B.X + BWG / 2, BG - 1.0, -8.2, 12, 0xffd2a4, 9);
+roomLight(B.X + BWG + BT + BWG / 2, BG - 1.0, -8.2, 12, 0xffd2a4, 9);
+roomLight(BCX, BP + 1.9, -1.6, 4.5, 0xffd8ac, 5.0);
+roomLight(BCX, BG - 1.2, -9.6, 20, 0xffd2a4, 10);
+
+/* ---- interior partitions ---- */
+const BL = B.X + BWG;          // left wing / tower line
+const BR = B.X + BWG + BT;     // tower / right wing line
+addWall(BL, 0, BL, B.ZB, 0.14, B.g, [{ u0: 2.2, u1: 4.6, v0: 0, v1: 2.6 }], M.plaster, BP, { lvl: 0 });
+addWall(BR, 0, BR, B.ZB, 0.14, B.g, [{ u0: 2.2, u1: 4.6, v0: 0, v1: 2.6 }], M.plaster, BP, { lvl: 0 });
+
+/* ---- upper storey: solid mass with the drawn facade ---- */
+{
+  const g = new THREE.BoxGeometry(B.W, B.u, B.D);
+  worldUV(g, 2.4);
+  const m = meshOf(g, M.plasterCool, { noCast: true });
+  m.position.set(BCX, BG + B.u / 2, B.ZB / 2);
+  scene.add(m);
+}
+function bwin(cx, cy, arch) {
+  const g = new THREE.Group();
+  g.position.set(B.X + cx, cy, 0.02);
   const glass = new THREE.Mesh(
-    new THREE.PlaneGeometry(BWIN, BH),
-    new THREE.MeshStandardMaterial({ color: 0x2b333a, metalness: 0.85, roughness: 0.16, envMapIntensity: 1.5 })
+    new THREE.PlaneGeometry(1.35, 2.05),
+    new THREE.MeshStandardMaterial({ color: 0x46545f, metalness: 0.78, roughness: 0.10, envMapIntensity: 2.2 })
   );
-  glass.position.y = BH / 2;
+  glass.position.y = 1.025;
   g.add(glass);
-  // stone surround
-  const fr = meshOf(new THREE.BoxGeometry(BWIN + 0.26, 0.1, 0.12), M.travertine, { noCast: true });
-  fr.position.y = BH + 0.05;
+  const fr = meshOf(new THREE.BoxGeometry(1.61, 0.1, 0.12), M.travertine, { noCast: true });
+  fr.position.y = 2.1;
   g.add(fr);
-  const fr2 = meshOf(new THREE.BoxGeometry(BWIN + 0.26, 0.1, 0.12), M.travertine, { noCast: true });
+  const fr2 = meshOf(new THREE.BoxGeometry(1.61, 0.1, 0.12), M.travertine, { noCast: true });
   fr2.position.y = -0.05;
   g.add(fr2);
   [-1, 1].forEach((s) => {
-    const side = meshOf(new THREE.BoxGeometry(0.11, BH + 0.1, 0.12), M.travertine, { noCast: true });
-    side.position.set(s * (BWIN / 2 + 0.08), BH / 2, 0);
+    const side = meshOf(new THREE.BoxGeometry(0.11, 2.15, 0.12), M.travertine, { noCast: true });
+    side.position.set(s * 0.755, 1.02, 0);
     g.add(side);
   });
-  // mullions
-  const mv = meshOf(new THREE.BoxGeometry(0.045, BH, 0.05), M.blackMetal, { noCast: true });
-  mv.position.set(0, BH / 2, 0.02);
+  const mv = meshOf(new THREE.BoxGeometry(0.045, 2.05, 0.05), M.blackMetal, { noCast: true });
+  mv.position.set(0, 1.025, 0.02);
   g.add(mv);
-  const mh = meshOf(new THREE.BoxGeometry(BWIN, 0.045, 0.05), M.blackMetal, { noCast: true });
-  mh.position.set(0, BH * 0.62, 0.02);
-  g.add(mh);
-  if (arch) {
-    const arch_ = new THREE.Mesh(
-      new THREE.RingGeometry(BWIN / 2 - 0.02, BWIN / 2 + 0.12, 18, 1, 0, Math.PI),
-      new THREE.MeshStandardMaterial({ color: 0xe8ddc8, roughness: 0.9 })
-    );
-    arch_.position.set(0, BH, 0.03);
-    g.add(arch_);
-    const glow = new THREE.Mesh(
-      new THREE.CircleGeometry(BWIN / 2, 18, 0, Math.PI),
-      new THREE.MeshStandardMaterial({ color: 0x2b333a, metalness: 0.85, roughness: 0.16 })
-    );
-    glow.position.set(0, BH, 0.02);
-    g.add(glow);
-  }
   scene.add(g);
   return g;
 }
+B_WING_WIN.forEach((cx) => bwin(cx, BG + 0.85, true));
+[-1.5, 1.5].forEach((d) => bwin(B.W / 2 + d, BG + 2.0, true));
 
-BAY.forEach((cx) => {
-  bwin(cx, B1 + 0.95, false);
-  bwin(cx, B2 + 0.85, true);
-});
-
-/* ---- mashrabiya panels between the windows ---- */
+/* ---- mashrabiya panels on the upper wings ---- */
 function mashPanel(cx, cy, w, h) {
-  const x = B.X + cx;
   const g = new THREE.Group();
-  g.position.set(x, cy, -0.02);
+  g.position.set(B.X + cx, cy, -0.02);
   const back = meshOf(new THREE.BoxGeometry(w, h, 0.06), M.darkWood, { noCast: true });
   back.position.y = h / 2;
   g.add(back);
-  const inner = new THREE.Mesh(new THREE.BoxGeometry(w - 0.08, h - 0.08, 0.02), M.walnut);
-  inner.position.set(0, h / 2, 0.04);
-  g.add(inner);
   const cols = Math.max(3, Math.round(w / 0.1));
   for (let i = 0; i < cols; i++) {
     const s = cyl(0.016, 0.016, h - 0.1, 5, M.darkWood, 0.4);
@@ -2029,113 +2098,70 @@ function mashPanel(cx, cy, w, h) {
     g.add(s);
   }
   scene.add(g);
-  return g;
 }
-{
-  const wingW = 9.6;
-  const gap = (B.W - 5.6 - 2 * wingW) / 2;
-  [0, 5.6 + gap + wingW].forEach((s) => {
-    for (let i = 0; i < 2; i++) {
-      mashPanel(s + 1.0 + i * (wingW - 2.0) / 1.4, B2 + 0.7, 2.6, 2.6);
-    }
-  });
-}
+[B.X + 1.0, B.X + BWG - 2.6, BR + 1.0, B.X1 - 3.6].forEach((x) => {
+  mashPanel(x - B.X + 0.8, BG + 0.6, 2.2, 2.4);
+});
 
-/* ---- central tower ---- */
+/* ---- roof terrace, parapet and railing ---- */
 {
-  const tx = B.X + B.W / 2;
-  const tw = 5.6;
-  const towerH = 11.4;
-  const g = new THREE.BoxGeometry(tw, towerH, 1.4);
-  worldUV(g, 2.4);
-  const m = meshOf(g, M.stucco, { noCast: true });
-  m.position.set(tx, 0.9 + towerH / 2, 0.7);
-  scene.add(m);
-  // arched entrance
-  const open = [{ u0: 1.5, u1: 4.1, spring: 3.0, crown: 4.5, arch: true }];
-  addWall(tx - tw / 2, 0.02, tx + tw / 2, 0.02, 0.5, 4.9, open, M.travertine, 0.9, { noCollide: true });
-  const doorG = new THREE.Group();
-  const leaf = meshOf(roundedBox(2.3, 3.0, 0.08, 0.01), M.darkWood);
-  leaf.position.set(tx, 0.9 + 1.5, -0.28);
-  scene.add(leaf);
-  const handle = cyl(0.016, 0.016, 0.3, 10, M.brass, 0.3);
-  handle.rotation.x = Math.PI / 2;
-  handle.position.set(tx + 0.9, 0.9 + 1.45, -0.22);
-  scene.add(handle);
-  // tower windows
-  [-1.5, 1.5].forEach((dx) => {
-    const w = bwinAt(tx + dx, 0.9 + 6.2, 1.0, 2.3, true);
-  });
-  // cornice + hipped roof
-  const cor = meshOf(new THREE.BoxGeometry(tw + 0.7, 0.35, 2.1), M.travertine);
-  cor.position.set(tx, 0.9 + towerH + 0.1, 0.7);
-  scene.add(cor);
-  const roofGeo = new THREE.ConeGeometry(tw * 0.78, 2.9, 4, 1);
-  roofGeo.rotateY(Math.PI / 4);
-  const roof = meshOf(roofGeo, M.terracotta);
-  roof.position.set(tx, 0.9 + towerH + 0.35 + 1.45, 0.7);
-  roof.scale.set(1.0, 1.0, 0.42);
-  scene.add(roof);
-  const fin = cyl(0.03, 0.05, 0.7, 8, M.brass, 0.4);
-  fin.position.set(tx, 0.9 + towerH + 0.35 + 2.9 + 0.3, 0.7);
-  scene.add(fin);
-}
-
-function bwinAt(x, cy, w, h, arch) {
-  const g = new THREE.Group();
-  g.position.set(x, cy, 0.02);
-  const glass = new THREE.Mesh(
-    new THREE.PlaneGeometry(w, h),
-    new THREE.MeshStandardMaterial({ color: 0x2b333a, metalness: 0.85, roughness: 0.16 })
-  );
-  glass.position.y = h / 2;
-  g.add(glass);
-  const fr = meshOf(new THREE.BoxGeometry(w + 0.24, 0.09, 0.1), M.travertine, { noCast: true });
-  fr.position.y = h + 0.04;
-  g.add(fr);
-  const mv = meshOf(new THREE.BoxGeometry(0.04, h, 0.04), M.blackMetal, { noCast: true });
-  mv.position.set(0, h / 2, 0.02);
-  g.add(mv);
-  if (arch) {
-    const a = new THREE.Mesh(
-      new THREE.RingGeometry(w / 2 - 0.02, w / 2 + 0.11, 16, 1, 0, Math.PI),
-      new THREE.MeshStandardMaterial({ color: 0xe8ddc8, roughness: 0.9 })
-    );
-    a.position.set(0, h, 0.01);
-    g.add(a);
-  }
-  scene.add(g);
-  return g;
-}
-
-/* ---- roof terrace parapet and railing ---- */
-{
-  const y = 0.9 + B2;
   const p = meshOf(new THREE.BoxGeometry(B.W, 0.9, 0.3), M.travertine);
-  p.position.set(B.X + B.W / 2, y + 0.45, 0);
+  p.position.set(BCX, B2 + 0.45, 0);
   scene.add(p);
   const cap = meshOf(new THREE.BoxGeometry(B.W + 0.2, 0.1, 0.42), M.stucco, { noCast: true });
-  cap.position.set(B.X + B.W / 2, y + 0.95, 0);
+  cap.position.set(BCX, B2 + 0.95, 0);
   scene.add(cap);
-  // slender railing above the parapet
   const rail = cyl(0.022, 0.022, B.W - 1.0, 10, M.blackMetal, 0.4);
   rail.rotation.z = Math.PI / 2;
-  rail.position.set(B.X + B.W / 2, y + 1.55, 0);
+  rail.position.set(BCX, B2 + 1.55, 0);
   rail.castShadow = false;
   scene.add(rail);
   for (let i = 0; i < 26; i++) {
     const s = cyl(0.011, 0.011, 0.62, 6, M.blackMetal, 0.4);
-    s.position.set(B.X + 0.5 + i * (B.W - 1.0) / 25, y + 1.25, 0);
+    s.position.set(B.X + 0.5 + (i * (B.W - 1.0)) / 25, B2 + 1.25, 0);
     s.castShadow = false;
     scene.add(s);
   }
+}
+
+/* ---- central tower ---- */
+{
+  const towerH = 10.2;
+  // the tower is a portal, not a block: two piers and a header, so the
+  // entrance behind it is real and can be walked through
+  const pierW = 0.95;
+  [-1, 1].forEach((s2) => {
+    const g = new THREE.BoxGeometry(pierW, towerH, 1.5);
+    worldUV(g, 2.4);
+    const m = meshOf(g, M.stucco, { noCast: true });
+    m.position.set(BCX + s2 * (BT / 2 - pierW / 2), BP + towerH / 2, 0.75);
+    scene.add(m);
+  });
+  const headH = towerH - 3.9;
+  const hg = new THREE.BoxGeometry(BT - pierW * 2, headH, 1.5);
+  worldUV(hg, 2.4);
+  const hm = meshOf(hg, M.stucco, { noCast: true });
+  hm.position.set(BCX, BP + 3.9 + headH / 2, 0.75);
+  scene.add(hm);
+  const cor = meshOf(new THREE.BoxGeometry(BT + 0.7, 0.35, 2.2), M.travertine);
+  cor.position.set(BCX, BP + towerH + 0.1, 0.75);
+  scene.add(cor);
+  const roofGeo = new THREE.ConeGeometry(BT * 0.78, 2.9, 4, 1);
+  roofGeo.rotateY(Math.PI / 4);
+  const roof = meshOf(roofGeo, M.terracotta);
+  roof.position.set(BCX, BP + towerH + 0.35 + 1.45, 0.75);
+  roof.scale.set(1.0, 1.0, 0.44);
+  scene.add(roof);
+  const fin = cyl(0.03, 0.05, 0.7, 8, M.brass, 0.4);
+  fin.position.set(BCX, BP + towerH + 0.35 + 2.9 + 0.3, 0.75);
+  scene.add(fin);
 }
 
 /* ---- end balconies ---- */
 [0, 1].forEach((side) => {
   const x0 = side ? B.X1 : B.X - 1.3;
   const x1 = side ? B.X1 + 1.3 : B.X;
-  [B1, B2].forEach((lvl) => {
+  [BG, B2].forEach((lvl) => {
     const g = new THREE.BoxGeometry(1.3, 0.22, 2.6);
     worldUV(g, 1.6);
     const m = meshOf(g, M.travertine);
@@ -2148,10 +2174,83 @@ function bwinAt(x, cy, w, h, arch) {
   });
 });
 
-/* ---- a warm interior glow behind the glass so it is not dead ---- */
-roomLight(B.X + B.W / 2, 3.0, -1.2, 9, 0xffc286, 8);
-roomLight(B.X + 4.0, 2.6, -0.8, 5, 0xffc286, 6);
-roomLight(B.X + B.W - 4.0, 2.6, -0.8, 5, 0xffc286, 6);
+/* ============================================================
+   the ground floor, furnished and walkable
+   ============================================================ */
+const BFL = BP;
+
+/* the walker stands on the plinth inside this house, not on the garden */
+STAIRZONES.push({ x0: B.X + 0.35, x1: B.X1 - 0.35, z0: B.ZB + 0.35, z1: -0.05, flat: BP, lvl: 0 });
+STAIRZONES.push({ x0: BCX - 1.7, x1: BCX + 1.7, z0: -0.6, z1: 0.6, flat: BP, lvl: 0 });
+
+/* entrance hall in the tower */
+{
+  const cx = BCX, cz = -3.4;
+  rug(2.6, 3.6, cx, cz, BFL);
+  const c = console_(1.5, 0.4, 0.8);
+  place(c, cx, BFL, -1.1, Math.PI);
+  mirror(cx, BFL + 1.55, -0.95, 1.0, 1.2, 0);
+  pendant(cx, BG - 0.9, cz, 0.42);
+  roomLight(cx, BG - 1.4, cz, 16, 0xffd2a4, 9);
+  plant(cx - 2.1, -1.1, 1.2, BFL);
+  const bench = new THREE.Group();
+  const seat = meshOf(new THREE.BoxGeometry(2.2, 0.12, 0.5), M.walnut);
+  seat.position.y = 0.42;
+  bench.add(seat);
+  [-0.9, 0.9].forEach((dx) => {
+    const leg = meshOf(new THREE.BoxGeometry(0.1, 0.42, 0.42), M.blackMetal);
+    leg.position.set(dx, 0.21, 0);
+    bench.add(leg);
+  });
+  place(bench, cx + 2.05, BFL, -7.4, -Math.PI / 2);
+  contact(cx + 2.05, -7.4, 0.8, 2.4, BFL, 0.4);
+  artwork(cx - 2.78, BFL + 1.85, -6.2, 1.2, 1.6, Math.PI / 2, 'wash');
+  artwork(cx + 2.78, BFL + 1.85, -10.4, 1.2, 1.6, -Math.PI / 2, 'wash');
+  plant(cx - 2.15, -9.2, 1.5, BFL);
+  plant(cx + 2.15, -12.0, 1.3, BFL);
+  pendant(cx, BG - 0.9, -9.6, 0.44);
+}
+
+/* left wing: salon */
+{
+  const cx = B.X + BWG / 2, cz = -8.2;
+  rug(4.6, 3.4, cx, cz, BFL);
+  const s = sofa(2.6, M.linen);
+  place(s, cx, BFL, cz - 1.5);
+  contact(cx, cz - 1.5, 3.0, 1.5, BFL, 0.5);
+  const ct = coffeeTable(1.3, 0.72, 0.40);
+  place(ct, cx, BFL, cz);
+  contact(cx, cz, 1.7, 1.1, BFL, 0.4);
+  const a1 = armchair(M.velvet);
+  place(a1, cx - 2.1, BFL, cz + 0.5, Math.PI * 0.62);
+  const a2 = armchair(M.leather);
+  place(a2, cx + 2.1, BFL, cz + 0.5, -Math.PI * 0.62);
+  floorLamp(cx - 2.4, cz - 1.6, 1.5);
+  artwork(cx, BFL + 1.8, B.ZB + 0.16, 1.5, 1.0, 0, 'wash');
+  curtain(B.X + 1.6, BFL, B.ZB + 0.34, 0.95, B.g - 0.2);
+  curtain(B.X + BWG - 1.6, BFL, B.ZB + 0.34, 0.95, B.g - 0.2);
+  roomLight(cx, BG - 1.4, cz, 20, 0xffd2a4, 11);
+  plant(B.X + 1.0, B.ZB + 1.2, 1.3, BFL);
+}
+
+/* right wing: dining */
+{
+  const cx = BR + BWG / 2, cz = -8.2;
+  rug(3.4, 3.0, cx, cz, BFL);
+  const t = diningTable(2.1, 1.0);
+  place(t, cx, BFL, cz);
+  [
+    [-0.62, -0.78, 0], [0.62, -0.78, 0], [-0.62, 0.78, Math.PI], [0.62, 0.78, Math.PI],
+  ].forEach(([dx, dz, ry]) => place(diningChair(), cx + dx, BFL, cz + dz, ry));
+  const sb = console_(1.8, 0.44, 0.8);
+  place(sb, cx, BFL, B.ZB + 0.5);
+  artwork(cx, BFL + 1.75, B.ZB + 0.16, 1.4, 0.95, 0, 'line');
+  pendant(cx, BG - 0.9, cz, 0.44);
+  roomLight(cx, BG - 1.4, cz, 18, 0xffd2a4, 10);
+}
+
+/* a warm glow behind the upper glazing so the house is not dead at night */
+roomLight(BCX, BG + 1.6, -1.2, 6, 0xffd2a4, 7);
 /* ============================================================
    the garden between and around the two houses
    ============================================================ */
@@ -2252,8 +2351,8 @@ tree(-7.5, 13.0, 6.2, 1.35);
 tree(52.0, 13.5, 6.8, 1.45);
 tree(-8.0, -14.0, 7.4, 1.5);
 tree(56.0, -12.0, 6.6, 1.4);
-tree(16.6, 12.2, 4.6, 1.05);
-tree(32.0, 13.4, 5.2, 1.15);
+tree(15.2, 12.6, 4.6, 1.05);
+tree(37.6, 13.6, 5.2, 1.15);
 tree(46.0, -18.0, 7.0, 1.45);
 tree(-9.0, 3.0, 5.4, 1.2);
 
@@ -2262,7 +2361,7 @@ function hedge(x0, z0, x1, z1, h) {
   const len = Math.hypot(x1 - x0, z1 - z0);
   const g = new THREE.BoxGeometry(len, h, 0.75);
   worldUV(g, 0.9);
-  const m = meshOf(g, M.leafDark);
+  const m = meshOf(g, M.foliage);
   m.position.set((x0 + x1) / 2, h / 2, (z0 + z1) / 2);
   m.rotation.y = -Math.atan2(z1 - z0, x1 - x0);
   scene.add(m);
@@ -2404,7 +2503,25 @@ function trimLights(max) {
 
 /* run once, after every builder has added its geometry */
 const MERGE_STATS = mergeStatics();
-const LIGHT_COUNT = trimLights(4);
+function trimLightsBalanced(perBuilding) {
+  const west = [], east = [];
+  interiorLights.forEach((l) => (l.position.x >= 20.9 ? east : west).push(l));
+  const keep = new Set();
+  [west, east].forEach((arr) => {
+    arr.sort((a, b) => b.intensity - a.intensity);
+    arr.slice(0, perBuilding).forEach((l) => keep.add(l));
+  });
+  interiorLights.slice().forEach((l) => {
+    if (keep.has(l)) return;
+    if (l.parent) l.parent.remove(l);
+    l.dispose();
+  });
+  const kept = interiorLights.filter((l) => keep.has(l));
+  interiorLights.length = 0;
+  kept.forEach((l) => interiorLights.push(l));
+  return interiorLights.length;
+}
+const LIGHT_COUNT = trimLightsBalanced(2);
 window.__perf = { merged: MERGE_STATS, lights: LIGHT_COUNT };
 /* ============================================================
    walking: joystick + drag to look, solid walls, two floors
@@ -2767,6 +2884,27 @@ const PL_UP1 = new THREE.Plane(new THREE.Vector3(0, -1, 0), A.f1 + CLIP_Y);
 const PL_LO1 = new THREE.Plane(new THREE.Vector3(0, 1, 0), -(A.f1 - 0.16));
 
 let dollhouseFloor = null; // null = off, 0 or 1
+let clipH = CLIP_Y;
+const CLIP_TWEEN = { active: false, from: CLIP_Y, to: CLIP_Y, t: 0, dur: 1.15 };
+
+/* the cut is animated, never switched: a wall that is there one frame and
+   gone the next is exactly the popping he saw */
+function tweenClip(to, dur) {
+  CLIP_TWEEN.from = clipH;
+  CLIP_TWEEN.to = to;
+  CLIP_TWEEN.t = 0;
+  CLIP_TWEEN.dur = dur || 1.15;
+  CLIP_TWEEN.active = true;
+}
+function stepClip(dt) {
+  if (!CLIP_TWEEN.active) return;
+  CLIP_TWEEN.t += dt / CLIP_TWEEN.dur;
+  const k = easeInOut(clamp(CLIP_TWEEN.t, 0, 1));
+  clipH = lerp(CLIP_TWEEN.from, CLIP_TWEEN.to, k);
+  PL_UP.constant = clipH;
+  PL_UP1.constant = A.f1 + clipH;
+  if (CLIP_TWEEN.t >= 1) CLIP_TWEEN.active = false;
+}
 const SKIP_MATS = new Set(['grass', 'leafCard', 'soil', 'paving', 'terracotta', 'bark', 'leaf', 'leafDark']
   .map((k) => M[k]).filter(Boolean));
 let clipTargets = null;
@@ -2792,6 +2930,9 @@ function collectClipTargets() {
 
 function setDollhouse(floor) {
   if (dollhouseFloor === floor) return;
+  if (floor !== null && !CLIP_TWEEN.active) clipH = CLIP_Y;
+  PL_UP.constant = clipH;
+  PL_UP1.constant = A.f1 + clipH;
   dollhouseFloor = floor;
   const planes = floor === null ? null : floor === 0 ? [PL_UP] : [PL_UP1, PL_LO1];
   if (!clipTargets) clipTargets = collectClipTargets();
@@ -2905,12 +3046,14 @@ function showFloor(f) {
     camera.position.set(c.x, c.y, c.z);
   } else {
     const c = overCam(f);
+    clipH = 60; PL_UP.constant = 60; PL_UP1.constant = A.f1 + 60;
+    setDollhouse(f);
+    tweenClip(CLIP_Y, MODE.dur);
     MODE.state = 'fly';
     MODE.from = cameraState();
     MODE.to = { x: c.x, y: c.y, z: c.z, yaw: OVER.yaw, pitch: OVER.pitch };
     MODE.t = 0;
     MODE.then = () => {
-      setDollhouse(f);
       MODE.state = 'overview';
       document.body.classList.remove('walking');
       document.body.classList.add('overview');
@@ -2919,9 +3062,10 @@ function showFloor(f) {
 }
 
 function goRoom(r) {
-  setDollhouse(null);
+  if (dollhouseFloor !== null) tweenClip(60, MODE.dur);
   const y = (r.lvl ? A.f1 : 0) + P.eye;
   flyTo({ x: r.x, y: y, z: r.z, yaw: r.yaw, pitch: r.pitch }, () => {
+    setDollhouse(null);
     P.x = r.x;
     P.z = r.z;
     P.lvl = r.lvl;
@@ -2941,13 +3085,15 @@ function goOverview() {
   const f = P.lvl;
   MODE.floor = f;
   fBtns.forEach((b) => b.classList.toggle('on', Number(b.dataset.floor) === f));
+  clipH = 60; PL_UP.constant = 60; PL_UP1.constant = A.f1 + 60;
+  setDollhouse(f);
+  tweenClip(CLIP_Y, MODE.dur);
   MODE.state = 'fly';
   MODE.from = cameraState();
   const c = overCam(f);
   MODE.to = { x: c.x, y: c.y, z: c.z, yaw: OVER.yaw, pitch: OVER.pitch };
   MODE.t = 0;
   MODE.then = () => {
-    setDollhouse(f);
     MODE.state = 'overview';
     document.body.classList.remove('walking');
     document.body.classList.add('overview');
@@ -2980,6 +3126,7 @@ function projectLabels() {
 }
 
 function modeUpdate(dt) {
+  stepClip(dt);
   if (MODE.state === 'overview') {
     camera.position.set(OVER.x, 13.2 + (MODE.floor ? A.f1 : 0), OVER.z);
     camera.rotation.y = OVER.yaw;
