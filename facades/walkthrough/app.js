@@ -2730,7 +2730,7 @@ const ROOMS = [
   { id: 'dining', label: 'السفرة', x: 2.3, z: -2.8, yaw: 0, pitch: -0.06, lvl: 0 },
   { id: 'living', label: 'الريسبشن', x: 6.55, z: -7.1, yaw: 0.86, pitch: -0.04, lvl: 0 },
   { id: 'kitchen', label: 'المطبخ', x: 10.25, z: -6.4, yaw: 0.06, pitch: -0.05, lvl: 0 },
-  { id: 'stair', label: 'السلّم', x: 6.3, z: -3.6, yaw: -0.7, pitch: 0.1, lvl: 0 },
+  { id: 'stair', label: 'السلّم', x: 10.6, z: -2.85, yaw: 0.12, pitch: 0.02, lvl: 0 },
   { id: 'master', label: 'غرفة النوم الرئيسية', x: 3.2, z: -6.6, yaw: 0, pitch: -0.02, lvl: 1 },
   { id: 'bed2', label: 'غرفة نوم ٢', x: 2.3, z: -2.8, yaw: 0, pitch: -0.03, lvl: 1 },
   { id: 'bath', label: 'الحمام', x: 11.5, z: -7.2, yaw: 0.1, pitch: -0.03, lvl: 1 },
