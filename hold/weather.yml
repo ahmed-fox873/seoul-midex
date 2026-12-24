@@ -1,0 +1,100 @@
+# Seoul · weather refresh — one file, nothing else to add.
+#
+# Two jobs, two cadences, both writing files the page reads instead of calling a weather API from
+# every visitor's browser (which is what exhausted the free daily quota and blanked the governorate
+# block on 24 December):
+#
+#   reading  hourly        MET Norway, the 27 governorate capitals     -> weather.json
+#   field    every 6 h     Open-Meteo, the 0.25° grid and 5 basins     -> forecast-grid.json, wadis.json
+#
+# Six hours for the field is not a compromise: the models behind it rerun at 00, 06, 12 and 18 UTC,
+# so a six-hourly field is the freshest one that exists. It is also what the free tier can carry —
+# the national field is 2,107 points, six requests of 400, measured 24 Dec 2026 at about two minutes
+# with 25 s between batches; asking for it hourly trips the provider's hourly cap.
+#
+# Free: standard GitHub-hosted runners on a public repository cost nothing.
+# Sources: MET Norway Locationforecast 2.0 (CC BY 4.0) and Open-Meteo (CC BY 4.0). Both credited on
+# the page. The provider modules are replaceable: source/src/lib/weather.ts is the only place that
+# names one.
+name: weather
+on:
+  schedule:
+    - cron: '7 * * * *'
+    - cron: '20 */6 * * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: weather
+  cancel-in-progress: false
+jobs:
+  reading:
+    # The hourly reading. A manual dispatch runs both jobs, which is the way to test the whole thing.
+    if: github.event_name == 'workflow_dispatch' || github.event.schedule != '20 */6 * * *'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: random offset (MET asks for it)
+        run: sleep $((RANDOM % 540))
+
+      - name: the reading, 27 capitals
+        env:
+          REPO_ROOT: ${{ github.workspace }}/source
+        run: node source/scripts/met.mjs source/public/weather.json
+
+      - name: publish the reading
+        run: |
+          cp source/public/weather.json weather.json
+          git config user.name "midex-weather"
+          git config user.email "weather@users.noreply.github.com"
+          git add weather.json source/public/weather.json
+          if git diff --quiet --cached; then
+            echo "no change to commit"
+          else
+            git commit -m "weather: $(date -u +%FT%TZ)"
+            git push
+          fi
+
+  field:
+    # The 0.25° field and the five coastal basins. Twenty minutes of room: the paced run takes about
+    # two and a half minutes, and the timeout is for a provider that throttles, not for the normal
+    # path. continue-on-error on each fetch so one refusal cannot throw away the other's work.
+    if: github.event_name == 'workflow_dispatch' || github.event.schedule == '20 */6 * * *'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: the forecast field (0.25°, 2,107 cells)
+        continue-on-error: true
+        run: node source/scripts/grid.mjs source/public/forecast-grid.json
+
+      - name: the five coastal basins (30+ points each)
+        continue-on-error: true
+        run: node source/scripts/wadis.mjs source/public/wadis.json
+
+      - name: publish the field and the basins
+        run: |
+          git config user.name "midex-weather"
+          git config user.email "weather@users.noreply.github.com"
+          added=0
+          for f in forecast-grid.json wadis.json; do
+            if [ -f "source/public/$f" ]; then
+              cp "source/public/$f" "$f"
+              git add "$f" "source/public/$f"
+              added=1
+            fi
+          done
+          if [ "$added" = "0" ] || git diff --quiet --cached; then
+            echo "no change to commit"
+          else
+            git commit -m "field: $(date -u +%FT%TZ)"
+            git push
+          fi
