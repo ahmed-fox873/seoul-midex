@@ -1,7 +1,15 @@
 # Handover — Midex Seoul / سيول
 
-> **State (24 December 2026).** The site is on **479 basins** and consistent end to end: 414 from
-> HydroBASINS level 7 and 65 delineated for Sinai from the AWS z10 terrain tiles. Nothing is pushed.
+> **State (24 December 2026, 20:45 EET).** The site is on **479 basins** and consistent end to end:
+> 414 from HydroBASINS level 7 and 65 delineated for Sinai from the AWS z10 terrain tiles.
+> **Published:** page build `36dc2f3` is live at https://ahmed-fox873.github.io/seoul-midex/
+> (commit `3a69a95`), and the source tree is in the repository at commit `0f7fde3` — without
+> `.github/`, because a fine-grained token needs the **Workflows: Read and write** permission to
+> change a file under `.github/workflows/`, and the deploy token only had Contents. So the
+> repository still carries the *old* weather workflow, which writes `weather.json` and nothing else.
+> Until the workflow file is updated, `forecast-grid.json` and `wadis.json` do not exist and the page
+> falls back to live provider calls for the basins and the five basins, which is the state that 429s.
+> The source for both scripts is in the repository; only the workflow steps that call them are not.
 > Never ship a mixed state: the map, the copy, the names, the facts and the outlines must all be on
 > the same count, and a switch is one step. If a run runs out of time partway, stop and leave the
 > previous count intact rather than half-switching.
@@ -85,11 +93,13 @@ provider, so that swap is a file, not a rewrite.
 
 **What is still unproven.** The three files exist only after the workflow runs, and as of this
 evening the `weather` workflow has **never run**: GitHub lists 17 runs in the repository and all of
-them are `pages build and deployment`. Until it runs once, every page load falls back to the live
-provider, which is the state that 429s. The grid fetch itself is proven (the 2,107-point file above
-was produced by the same script, with retries doing their job); the basin series script has not yet
-completed a run because the hourly limit was already spent, so its first real output is still to be
-seen. The IMERG observed layer still waits on the owner's Earthdata account.
+them are `pages build and deployment`, and `?event=schedule` returns 0. The file is on the default
+branch and its YAML parses, so the remaining suspects are the repository's Actions policy and the
+scheduler; both are unreadable with a Contents-only token. The grid fetch itself is proven (the
+2,107-point file above was produced by the same script, with retries doing their job); the basin
+series script has not yet completed a run because the hourly limit was already spent, so its first
+real output is still to be seen. The IMERG observed layer still waits on the owner's Earthdata
+account.
 
 Written 23 December 2026 by the build task agent, whose sandbox does not outlive it. This file and
 `source/` are the whole handover: the repository root holds only what GitHub Pages serves
