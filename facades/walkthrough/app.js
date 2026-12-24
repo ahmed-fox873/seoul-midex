@@ -108,7 +108,7 @@ const MATSPEC = {
   walnut: { col: 'walnut_veneer_col.webp', nrm: 'walnut_veneer_nrm.webp', orm: 'walnut_veneer_orm.webp', tile: 1.1, tint: 0x9a7252, rough: 1.0 },
   linen: { col: 'rough_linen_col.webp', nrm: 'rough_linen_nrm.webp', orm: 'rough_linen_orm.webp', tile: 0.7, tint: 0xd9cdba, rough: 1.0 },
   velvet: { col: 'velour_velvet_col.webp', nrm: 'velour_velvet_nrm.webp', orm: 'velour_velvet_orm.webp', tile: 0.55, tint: 0x2f4a44, rough: 1.0 },
-  rug: { col: 'quatrefoil_jacquard_fabric_col.webp', nrm: 'quatrefoil_jacquard_fabric_nrm.webp', orm: 'quatrefoil_jacquard_fabric_orm.webp', tile: 1.4, tint: 0xb8ac97, rough: 1.0 },
+  rug: { col: 'quatrefoil_jacquard_fabric_col.webp', nrm: 'quatrefoil_jacquard_fabric_nrm.webp', orm: 'quatrefoil_jacquard_fabric_orm.webp', tile: 1.4, tint: 0xe8ddc8, rough: 1.0 },
   concrete: { col: 'concrete_col.webp', nrm: 'concrete_nrm.webp', orm: 'concrete_orm.webp', tile: 2.2, tint: 0xcfc8bd, rough: 1.0 },
   granite: { col: 'granite_tile_col.webp', nrm: 'granite_tile_nrm.webp', orm: 'granite_tile_orm.webp', tile: 1.2, tint: 0x8e8b86, rough: 1.0 },
   leather: { col: 'brown_leather_col.webp', nrm: 'brown_leather_nrm.webp', orm: 'brown_leather_orm.webp', tile: 0.8, tint: 0x8a6440, rough: 1.0 },
