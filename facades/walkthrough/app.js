@@ -2573,6 +2573,13 @@ window.addEventListener('orientationchange', () => setTimeout(onResize, 120));
 
 /* ---------- adaptive resolution so a mid-range phone holds a frame rate ---------- */
 let acc = 0, frames = 0, lowStreak = 0, hiStreak = 0;
+const STATS_CHIP = Q.get('stats') === '1' ? (function () {
+  const d = document.createElement('div');
+  d.style.cssText = 'position:fixed;top:52px;right:14px;z-index:9;font:11px/1.5 ui-monospace,monospace;color:#e9dfc9;background:rgba(8,10,13,.72);border:1px solid rgba(217,182,117,.35);padding:4px 8px;border-radius:8px';
+  d.textContent = '...';
+  document.body.appendChild(d);
+  return d;
+})() : null;
 function adapt(dt) {
   acc += dt;
   frames++;
@@ -2580,6 +2587,9 @@ function adapt(dt) {
   const fps = frames / acc;
   acc = 0;
   frames = 0;
+  if (STATS_CHIP) {
+    STATS_CHIP.textContent = Math.round(fps) + ' fps · ' + renderer.info.render.calls + ' calls · ' + Math.round(pixelRatio * 100) / 100 + 'x';
+  }
   if (fps < 34) {
     lowStreak++;
     hiStreak = 0;
