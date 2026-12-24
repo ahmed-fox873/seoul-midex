@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#0a0c10">
+<title>MIDEX — جولة</title>
+<style>
+  :root{--gold:#d9b675;--ink:#0a0c10;--line:rgba(217,182,117,.28)}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;height:100%;overflow:hidden;background:var(--ink);
+    font-family:"Segoe UI",Tahoma,system-ui,-apple-system,sans-serif;
+    -webkit-user-select:none;user-select:none;overscroll-behavior:none}
+  #app{position:fixed;inset:0}
+  #app canvas{display:block;width:100%;height:100%}
+  #vig{position:fixed;inset:0;pointer-events:none;z-index:2;
+    background:radial-gradient(120% 90% at 50% 45%,rgba(0,0,0,0) 52%,rgba(0,0,0,.42) 100%)}
+  #veil{position:fixed;inset:0;z-index:30;background:var(--ink);display:grid;place-items:center;
+    transition:opacity .8s ease}
+  #veil.off{opacity:0;pointer-events:none}
+  #veil .in{text-align:center;color:var(--gold)}
+  #veil .mk{font-size:15px;letter-spacing:.42em;font-weight:600;opacity:.9}
+  #veil .track{margin:16px auto 0;width:132px;height:2px;background:rgba(217,182,117,.18);overflow:hidden;border-radius:2px}
+  #bar{height:100%;width:4%;background:var(--gold);transition:width .3s ease}
+  #fail{position:fixed;inset:0;z-index:40;display:none;place-items:center;background:var(--ink);
+    color:#f2efe9;text-align:center;padding:28px;line-height:1.9;font-size:15px}
+  #fail b{color:var(--gold);display:block;font-size:17px;margin-bottom:10px;letter-spacing:.04em}
+  #stick{position:fixed;width:120px;height:120px;margin:-60px 0 0 -60px;border-radius:50%;
+    border:1px solid rgba(217,182,117,.42);background:rgba(10,12,16,.22);display:none;z-index:6;
+    pointer-events:none;backdrop-filter:blur(2px)}
+  #knob{position:absolute;left:50%;top:50%;width:46px;height:46px;border-radius:50%;
+    background:rgba(217,182,117,.55);border:1px solid rgba(255,255,255,.35);
+    box-shadow:0 3px 14px rgba(0,0,0,.45);transform:translate(-50%,-50%)}
+  #hint{position:fixed;left:0;right:0;bottom:26px;text-align:center;z-index:5;pointer-events:none;
+    color:#f4efe4;font-size:12.5px;letter-spacing:.06em;opacity:.9;transition:opacity 1s ease;
+    text-shadow:0 1px 8px rgba(0,0,0,.85)}
+  #hint.off{opacity:0}
+  #floor{position:fixed;top:14px;right:14px;z-index:5;pointer-events:none;
+    font-size:11px;letter-spacing:.14em;color:rgba(244,239,228,.86);
+    padding:6px 11px;border-radius:999px;background:rgba(8,10,13,.42);
+    border:1px solid rgba(217,182,117,.22);backdrop-filter:blur(6px)}
+  body.shot #hint,body.shot #floor,body.shot #stick,body.shot #vig{display:none!important}
+  @media (max-height:520px){#hint{bottom:14px;font-size:11px}}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div id="vig"></div>
+
+<div id="veil"><div class="in"><div class="mk">MIDEX</div><div class="track"><div id="bar"></div></div></div></div>
+
+<div id="fail"><div><b>المتصفح مش بيدعم 3D</b>افتح الصفحة من Chrome على الموبايل أو من متصفح حديث على الكمبيوتر.</div></div>
+
+<div id="stick"><div id="knob"></div></div>
+<div id="hint">اسحب للبص · حرّك من تحت</div>
+<div id="floor">الدور الأرضي</div>
+
+<div id="diag" style="position:fixed;left:-9999px;top:0;font-size:9px"></div>
+<script>
+  window.__errs=[];
+  function logErr(m){ window.__errs.push(m); var d=document.getElementById('diag'); if(d) d.textContent=window.__errs.join(' | '); }
+  window.addEventListener('error', function(e){ logErr((e.message||'err')+' @'+(e.filename||'')+':'+(e.lineno||'')); });
+  ['error','warn'].forEach(function(k){ var o=console[k].bind(console); console[k]=function(){ var a=[].slice.call(arguments).map(function(x){return (x&&x.message)?x.message:String(x);}).join(' '); if(a.length>400) a=a.slice(0,400); logErr(k+':'+a); o.apply(console, arguments); }; });
+  window.addEventListener('unhandledrejection', function(e){ logErr('rej:'+(e.reason&&e.reason.message||e.reason)); });
+</script>
+<script type="module" src="./app.js"></script>
+<script>
+  // never hang on the loading veil
+  setTimeout(function(){ var v=document.getElementById('veil'); if(v) v.classList.add('off'); }, 12000);
+</script>
+</body>
+</html>
