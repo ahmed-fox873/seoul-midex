@@ -1,0 +1,107 @@
+# Seoul · weather refresh — one file, nothing else to add.
+#
+# What it does: once an hour, asks MET Norway for the 27 governorate capitals, writes the reading to
+# weather.json in the repository root, and commits it. The page reads that file instead of calling a
+# weather API from every visitor's browser, which is what exhausted the free daily quota and blanked
+# the governorate block on 24 December.
+#
+# Free: standard GitHub-hosted runners on a public repository cost nothing.
+# Source: MET Norway Locationforecast 2.0 — free, no key, CC BY 4.0 (credited on the page).
+name: weather
+on:
+  schedule:
+    - cron: '7 * * * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: weather
+  cancel-in-progress: false
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: random offset (MET asks for it)
+        run: sleep $((RANDOM % 540))
+
+      - name: write the fetcher
+        run: |
+          cat > /tmp/fetch-weather.mjs <<'JS'
+          import fs from 'node:fs'
+          import path from 'node:path'
+
+          const UA = 'seoul-midex/1.0 (github.com/ahmed-fox873/seoul-midex; contact: ahmed-fox873@users.noreply.github.com)'
+          const ROOT = process.env.REPO_ROOT || process.cwd()
+          const GOVS = path.join(ROOT, 'source/src/data/govs-points.json')
+          const OUT = path.join(ROOT, 'source/public/weather.json')
+          const GAP_MS = 250
+          const HISTORY_H = 24
+          const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
+
+          async function metPoint(lat, lon) {
+            const url = `https://api.met.no/weatherapi/locationforecast/2.0/compact?lat=${lat.toFixed(4)}&lon=${lon.toFixed(4)}`
+            const r = await fetch(url, { headers: { 'User-Agent': UA, Accept: 'application/json' } })
+            if (!r.ok) throw new Error(`MET HTTP ${r.status} for ${lat},${lon}`)
+            return r.json()
+          }
+
+          function readSeries(j) {
+            const ts = j.properties.timeseries
+            const now = Date.now()
+            let iNow = 0
+            for (let i = 0; i < ts.length; i++) if (new Date(ts[i].time).getTime() <= now) iNow = i
+            const d = ts[iNow].data
+            const nowRow = {
+              temp: d.instant.details.air_temperature ?? null,
+              hum: d.instant.details.relative_humidity ?? null,
+              wind: d.instant.details.wind_speed ?? null,
+              precip: d.next_1_hours?.details?.precipitation_amount ?? null,
+              at: ts[iNow].time,
+            }
+            const future = ts.slice(iNow + 1, iNow + 25)
+            const next = future.reduce((s, x) => s + (x.data.next_1_hours?.details?.precipitation_amount ?? 0), 0)
+            return { nowRow, next, modelTime: j.properties.meta?.updated_at ?? ts[iNow].time }
+          }
+
+          const govs = JSON.parse(fs.readFileSync(GOVS, 'utf8'))
+          const prev = fs.existsSync(OUT) ? JSON.parse(fs.readFileSync(OUT, 'utf8')) : null
+          const hist = new Map()
+          for (const p of prev?.points ?? []) if (Array.isArray(p.hist)) hist.set(p.id, p.hist)
+
+          const points = []
+          let modelTime = null
+          for (const g of govs) {
+            const j = await metPoint(g.lat, g.lon)
+            const { nowRow, next, modelTime: mt } = readSeries(j)
+            modelTime = mt
+            const h = (hist.get(g.id) ?? []).filter((s) => Date.now() - new Date(s.t).getTime() < HISTORY_H * 3600e3)
+            if (nowRow.precip != null && !h.some((s) => s.t === nowRow.at)) h.push({ t: nowRow.at, p: nowRow.precip })
+            const past = h.length >= 6 ? h.reduce((s, x) => s + x.p, 0) : null
+            points.push({ id: g.id, now: nowRow, rain: { past, next, mean: past == null ? null : (past + next) / 2 }, hist: h })
+            await sleep(GAP_MS)
+          }
+
+          const out = { source: 'met-no', licence: 'CC BY 4.0, MET Norway', readAt: new Date().toISOString(), modelTime, points }
+          fs.mkdirSync(path.dirname(OUT), { recursive: true })
+          fs.writeFileSync(OUT, JSON.stringify(out))
+          console.log(`wrote ${OUT}: ${points.length} points, model time ${modelTime}, ${fs.statSync(OUT).size} bytes`)
+          JS
+          node /tmp/fetch-weather.mjs
+
+      - name: publish the reading
+        run: |
+          cp source/public/weather.json weather.json
+          git config user.name "midex-weather"
+          git config user.email "weather@users.noreply.github.com"
+          git add weather.json source/public/weather.json
+          if git diff --quiet --cached; then
+            echo "no change to commit"
+          else
+            git commit -m "weather: $(date -u +%FT%TZ)"
+            git push
+          fi
