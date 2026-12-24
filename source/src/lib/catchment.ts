@@ -5,6 +5,8 @@
  *     unstable for small or elongated catchments (measured 23 Dec 2026, synthetic field)
  *   - one request for every catchment on the page, not one per catchment
  */
+import { provider } from './weather'
+
 export type Ring = [number, number][]
 
 export const MIN_POINTS = 30
@@ -56,29 +58,17 @@ export async function fetchCatchmentRain(
 ): Promise<PrecipResult> {
   const flat: { town: string; lat: number; lon: number }[] = []
   for (const t of towns) for (const [lat, lon] of samplePoints(t.ring).pts) flat.push({ town: t.town, lat, lon })
-  const lat = flat.map((p) => p.lat.toFixed(4)).join(',')
-  const lon = flat.map((p) => p.lon.toFixed(4)).join(',')
-  const url =
-    `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}` +
-    `&hourly=precipitation&past_days=1&forecast_days=2&timezone=UTC`
-  const r = await fetchImpl(url)
-  if (!r.ok) throw new Error(`Open-Meteo HTTP ${r.status}`)
-  const j = await r.json()
-  const list = Array.isArray(j) ? j : [j]
-  const times: string[] = list[0].hourly.time
-  const now = Date.now()
-  const idx = times.findIndex((t) => new Date(t + 'Z').getTime() > now)
-  const pastIdx = times.map((t, i) => i).slice(Math.max(0, idx - 24), idx)
-  const nextIdx = times.map((t, i) => i).slice(idx, idx + 24)
+  // The provider owns the request; this file owns what a basin figure means.
+  const { rows, readAt, modelTime } = await provider.hourlyPrecip(
+    flat.map((p) => ({ lat: p.lat, lon: p.lon })),
+    fetchImpl,
+  )
   const acc = new Map<string, { past: number[]; next: number[] }>()
-  list.forEach((o: any, i: number) => {
+  rows.forEach((r, i) => {
     const town = flat[i].town
-    const arr = o.hourly.precipitation
-    const p = pastIdx.reduce((s, k) => s + (arr[k] ?? 0), 0)
-    const n = nextIdx.reduce((s, k) => s + (arr[k] ?? 0), 0)
     if (!acc.has(town)) acc.set(town, { past: [], next: [] })
     const a = acc.get(town)!
-    a.past.push(p); a.next.push(n)
+    a.past.push(r.past); a.next.push(r.next)
   })
   const avg = (a: number[]) => a.reduce((s, x) => s + x, 0) / a.length
   const series = towns.map((t) => {
@@ -94,5 +84,5 @@ export async function fetchCatchmentRain(
       next,
     }
   })
-  return { series, readAt: new Date().toISOString(), modelTime: times[Math.max(0, idx - 1)] + 'Z' }
+  return { series, readAt, modelTime }
 }

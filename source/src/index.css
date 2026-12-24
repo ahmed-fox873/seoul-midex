@@ -85,6 +85,11 @@ h1{font-size:clamp(38px,5.4vw,68px);line-height:1.08;font-weight:600;letter-spac
 .mon-src{font-family:var(--mono);font-size:10.5px;color:#A9A196;margin:12px 0 0}
 .mon-note{margin:14px 0 0;font-size:12.5px;line-height:1.85;color:#8F8778;max-width:92ch}
 @media (max-width:900px){.mon-grid{flex-direction:column;gap:20px}.mon-grid>.mapwrap,.mon-grid>.rank{flex:none;width:100%}.map{height:300px}.mon-head h2{font-size:19px}}
+/* Desktop: the legend has no flex rule of its own and its intrinsic width took the row,
+   squeezing the map to 2 px at 1024 and 144 px at 1366. Give it its own row and let the map
+   and the table share the next one. Scoped above the mobile breakpoint so the phone layout,
+   which was never broken, does not move. */
+@media (min-width:901px){.mon-grid{flex-wrap:wrap}.mon-grid>.maplegend{flex:1 1 100%;order:-1}}
 
 .mapwrap{position:relative}
 .map-dry{position:absolute;inset-inline:12px;bottom:26px;margin:0;padding:9px 12px;background:rgba(11,10,8,.86);border:1px solid var(--line);font-size:12.5px;line-height:1.7;color:#D8D0C1;backdrop-filter:blur(2px)}
@@ -95,7 +100,16 @@ h1{font-size:clamp(38px,5.4vw,68px);line-height:1.08;font-weight:600;letter-spac
 .panel-wide{max-width:560px}
 
 .monitor .map, .map{height:430px}
-.leaflet-tile.base{filter:brightness(.42) contrast(1.08) saturate(.55)}
+/* The basemap is satellite imagery with no place names on it (see Monitor.tsx), so it has to be
+   darkened to sit under the overlays rather than compete with them. Grayscale first: colour imagery
+   fights the rain ramp, which is the only colour on this map that means anything.
+
+   Leaflet puts a layer's className on its container div, not on each tile image, and it also forces
+   `mix-blend-mode: plus-lighter` on every tile image (a Chrome workaround). So the selector goes
+   through the container, and the blend has to be turned back off or the imagery adds light to the
+   dark background instead of being darkened. The old `.leaflet-tile.base` rule matched nothing at
+   all: the dark basemap was dark because its own tiles are, not because of the filter. */
+.leaflet-layer.base img.leaflet-tile{filter:grayscale(1) brightness(.42) contrast(1.2);mix-blend-mode:normal}
 .map-cap{font-family:var(--mono);font-size:10.5px;line-height:1.7;color:var(--dim);margin:8px 0 0;letter-spacing:.01em}
 .map-cap b{color:var(--muted);font-weight:500}
 @media (max-width:820px){.monitor .map,.map{height:340px}}
@@ -179,3 +193,30 @@ h1{font-size:clamp(38px,5.4vw,68px);line-height:1.08;font-weight:600;letter-spac
 .chg .k-next::before{border-top-style:solid;border-top-color:#E2725B}
 .mon-more{margin:16px 0 0;font-family:var(--mono);font-size:10.5px;letter-spacing:.06em}
 .mon-more a{color:var(--muted);border-bottom:1px solid var(--line2);text-decoration:none;padding-bottom:2px}
+
+/* The travel-time column is conditional and its range is ±40%, and both have to be legible in the
+   header itself: the column sits beside a dry table, where a bare "3.9–9.1 h" reads as water
+   arriving in 3.9 hours. */
+.tbl th .thsub{display:block;font-size:9px;letter-spacing:0;color:#7A7468;margin-top:3px;text-transform:none;white-space:nowrap}
+.facts dd .pm{font-size:10px;color:var(--muted);margin-inline-start:6px}
+.mk-note{margin-top:5px!important;color:#8F8778;font-size:10px!important}
+
+/* First screen: the national line, then the governorate list, then the wadi detail. */
+.nowline{margin:0 0 16px;font-size:15px;line-height:1.75;color:var(--bone);border-inline-start:2px solid var(--amber);padding-inline-start:12px}
+.rank-h{margin:0 0 6px;font-size:12.5px;font-family:var(--mono);letter-spacing:.1em;color:var(--bone);font-weight:500}
+.rank-sub{margin:0 0 12px;font-size:11.5px;line-height:1.65;color:#8F8778}
+.govlist{list-style:none;margin:0;padding:0}
+.govlist li{display:grid;grid-template-columns:1fr auto;gap:1px 10px;padding:7px 0;border-bottom:1px solid var(--line2);font-size:12.5px}
+.govlist .gname{color:#E4DCCC}
+.govlist .grain{font-family:var(--mono);color:var(--muted);text-align:end;white-space:nowrap}
+.govlist .grain small{font-size:9.5px}
+.govlist .grest{grid-column:1 / -1;font-family:var(--mono);font-size:10.5px;color:#7E776B;white-space:nowrap}
+.govlist li.wet .grain{color:#E8D45A}
+.wadi-block{margin-top:34px;border-top:1px solid var(--line);padding-top:20px}
+/* The name sits on the shape: no leader line, no dot to point at. */
+.basinlabel{width:0;height:0;overflow:visible}
+.geolabel{width:0;height:0;overflow:visible}
+.geolabel span{display:block;width:max-content;transform:translate(-50%,-50%);font-size:12.5px;line-height:1;font-weight:500;letter-spacing:0;text-transform:uppercase;color:rgba(237,230,216,.88);white-space:nowrap;text-shadow:0 1px 2px #000,0 0 6px #000,0 0 12px #000}
+.geolabel.sea span{color:rgba(143,211,234,.78);font-size:11px;text-transform:none}
+.map-cap.stale{color:#d7a257}
+.basinlabel span{display:block;width:max-content;transform:translate(-50%,-50%);font-size:10px;line-height:1;color:#EDE6D8;white-space:nowrap;text-shadow:0 1px 3px #000,0 0 6px #000,0 0 2px #000}

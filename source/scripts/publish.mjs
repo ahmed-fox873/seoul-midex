@@ -27,7 +27,14 @@ const build = marker[1]
 const refs = new Set()
 for (const m of html.matchAll(/(?:src|href)="(?!https?:|data:|#|\/\/)([^"]+)"/g)) refs.add(m[1])
 for (const m of html.matchAll(/url\(['"]?([^'")]+\.woff2)['"]?\)/g)) refs.add(m[1])
-const files = [{ path: 'index.html', local: PAGE }]
+// Files the page fetches at runtime rather than references in markup: the per-basin facts are
+// loaded only when a basin route opens, so they stay out of the page's own weight.
+const EXTRA = [{ path: 'basin-facts.json', local: 'src/data/basin-facts.json' }]
+// The per-basin outlines: 20 shards, fetched one at a time only when a basin page opens.
+for (const f of fs.readdirSync('public/basin-outlines')) {
+  if (f.endsWith('.json')) EXTRA.push({ path: `basin-outlines/${f}`, local: `public/basin-outlines/${f}` })
+}
+const files = [{ path: 'index.html', local: PAGE }, ...EXTRA]
 for (const r of refs) {
   const rel = r.replace(/^\.\//, '')
   const local = path.join('dist', rel)

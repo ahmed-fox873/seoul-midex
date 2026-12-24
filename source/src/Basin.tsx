@@ -28,7 +28,7 @@ const PUBLISHED: Record<string, { area: number; note: { ar: string; en: string }
 const C = {
   ar: {
     back: 'رجوع إلى اللوحة', title: 'حوض', area: 'المساحة', outlet: 'المخرج', city: 'المدينة',
-    relief: 'المدى الارتفاعي', path: 'أطول مسار للجريان', travel: 'زمن وصول الماء', rain48: 'التراكم 48 ساعة',
+    relief: 'المدى الارتفاعي', path: 'أطول مسار للجريان', travel: 'زمن وصول الماء لو أمطرت', pm: '±40٪', rain48: 'التراكم 48 ساعة',
     points: 'نقاط القياس', read: 'وقت القراءة', source: 'المصدر', bounds: 'حدود الحوض',
     method: 'HydroBASINS v1.c · HydroSHEDS · CC BY 4.0',
     noData: 'تعذّرت قراءة الشبكة الآن، ولا نعرض رقمًا قديمًا مكانها.',
@@ -37,7 +37,7 @@ const C = {
   },
   en: {
     back: 'Back to the screen', title: 'Basin', area: 'Area', outlet: 'Outlet', city: 'City',
-    relief: 'Elevation range', path: 'Longest flow path', travel: 'Water arrives', rain48: '48-hour total',
+    relief: 'Elevation range', path: 'Longest flow path', travel: 'Water arrives if it rains', pm: '±40%', rain48: '48-hour total',
     points: 'Sample points', read: 'Reading time', source: 'Source', bounds: 'Basin outline',
     method: 'HydroBASINS v1.c · HydroSHEDS · CC BY 4.0',
     noData: 'The grid could not be read just now, and no old number is shown in its place.',
@@ -109,7 +109,7 @@ export default function Basin({ name, lang }: { name: string; lang: Lang }) {
         )}
         <div><dt>{t.relief}</dt><dd>{tr ? <span dir="ltr">{tr.z_outlet}–{tr.z_max} <small>m</small></span> : '—'}</dd></div>
         <div><dt>{t.path}</dt><dd>{tr ? <span dir="ltr">{tr.L_km} <small>km</small></span> : '—'}</dd></div>
-        <div><dt>{t.travel}</dt><dd>{tr ? <span dir="ltr">{(tr.tc_min * 0.6 / 60).toFixed(1)}–{(tr.tc_min * 1.4 / 60).toFixed(1)} <small>h</small></span> : '—'}</dd></div>
+        <div><dt>{t.travel}</dt><dd>{tr ? <><span dir="ltr">{(tr.tc_min * 0.6 / 60).toFixed(1)}–{(tr.tc_min * 1.4 / 60).toFixed(1)} <small>h</small></span><small className="pm">{t.pm}</small></> : '—'}</dd></div>
         <div><dt>{t.rain48}</dt><dd>
           {state === 'loading' && '…'}
           {state === 'err' && <span className="dim">{t.noData}</span>}
