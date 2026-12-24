@@ -1,0 +1,55 @@
+// scripts/refresh.mjs — refresh the three data files the page reads and commit them, in one command.
+//
+// This is the manual path, for as long as the workflow file on the branch is older than the scripts
+// (a fine-grained token needs the Workflows: Read and write permission to change a file under
+// .github/workflows/, and the deploy token only carries Contents). It does exactly what the workflow
+// would do — the same three fetchers, the same file names, the same two locations (the repository
+// root the page fetches from, and source/public where the workflow keeps its copy) — and it commits
+// them through the same API helper the source push uses.
+//
+// Cost, measured 24 December 2026: 27 MET requests, then 2,107 grid points in six requests of 400,
+// then 171 points for the five basins. That is the whole free-tier hour for the forecast provider, so
+// run it at the cadence the workflow uses (every six hours), not on a whim: two runs inside an hour
+// is what produced "Hourly API request limit exceeded" and left the page with nothing to colour from.
+//
+//   GITHUB_TOKEN=... node scripts/refresh.mjs            # fetch, then commit
+//   node scripts/refresh.mjs --fetch-only                # fetch into /tmp/refresh, commit nothing
+//   node scripts/refresh.mjs --no-met                    # keep the existing weather.json
+//
+// The token comes from the vault as a file and is read from the environment; it is never printed.
+
+import fs from 'node:fs'
+import path from 'node:path'
+import { execFileSync } from 'node:child_process'
+
+const HERE = path.dirname(new URL(import.meta.url).pathname)
+const TMP = process.env.REFRESH_DIR || '/tmp/refresh'
+const fetchOnly = process.argv.includes('--fetch-only')
+const noMet = process.argv.includes('--no-met')
+const token = process.env.GITHUB_TOKEN || ''
+
+fs.rmSync(TMP, { recursive: true, force: true })
+fs.mkdirSync(path.join(TMP, 'source/public'), { recursive: true })
+
+const run = (script, out) => {
+  console.log(`— ${script}`)
+  execFileSync('node', [path.join(HERE, script), out], { stdio: 'inherit', env: { ...process.env, REPO_ROOT: path.join(HERE, '..') } })
+}
+
+if (!noMet) run('met.mjs', path.join(TMP, 'weather.json'))
+run('grid.mjs', path.join(TMP, 'forecast-grid.json'))
+run('wadis.mjs', path.join(TMP, 'wadis.json'))
+
+for (const f of ['weather.json', 'forecast-grid.json', 'wadis.json']) {
+  const p = path.join(TMP, f)
+  if (!fs.existsSync(p)) { console.log(`  ${f}: not produced, will not be committed`); continue }
+  fs.copyFileSync(p, path.join(TMP, 'source/public', f))
+  const j = JSON.parse(fs.readFileSync(p, 'utf8'))
+  console.log(`  ${f}: readAt ${j.readAt}${j.modelTime ? `, model ${j.modelTime}` : ''}, ${fs.statSync(p).size} B`)
+}
+
+if (fetchOnly) { console.log(`--fetch-only: files in ${TMP}, nothing committed`); process.exit(0) }
+if (!token) { console.error('GITHUB_TOKEN is not set; files are in ' + TMP); process.exit(1) }
+
+console.log('— committing')
+execFileSync('node', [path.join(HERE, 'push-source.mjs'), '--dir', TMP, '--message', `weather data: ${new Date().toISOString().slice(0, 16)}Z`], { stdio: 'inherit' })

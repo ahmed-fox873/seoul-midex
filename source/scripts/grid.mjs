@@ -27,6 +27,10 @@ const BATCH = 400
 const BASE = 'https://api.open-meteo.com/v1/forecast'
 const OUT = process.argv[2] || 'public/forecast-grid.json'
 const WAITS = [2000, 5000, 12000, 30000]
+// The provider throttles by the minute as well as the hour: measured 24 Dec 2026, six 400-point
+// requests back to back drew 429s after about 1,200 points. 25 s between batches keeps the run at
+// roughly 960 points a minute, so the backoff is a safety net rather than the normal pace.
+const GAP_MS = 25000
 
 const nlat = Math.round((LAT1 - LAT0) / STEP) + 1
 const nlon = Math.round((LON1 - LON0) / STEP) + 1
@@ -83,6 +87,7 @@ for (let start = 0; start < pts.length; start += BATCH) {
     totals[start + k] = Math.round(s * 100) / 100
   })
   console.error(`batch ${start / BATCH + 1}/${Math.ceil(pts.length / BATCH)}: ${batch.length} points`)
+  if (start + BATCH < pts.length) await sleep(GAP_MS)
 }
 
 const out = {
