@@ -2568,26 +2568,35 @@ if (SHOT) {
 
 /* ---------- main loop ---------- */
 let last = performance.now();
+let grabbed = false;
 const shotStart = performance.now();
 let readyFrames = 0;
 function loop(now) {
   const dt = Math.min(0.05, (now - last) / 1000);
   last = now;
   if (!SHOT) {
-    update(dt);
+    modeUpdate(dt);
     adapt(dt);
   } else {
     P.y = P.lvl ? A.f1 : 0;
-    camera.position.set(P.x, P.y + P.eye, P.z);
-    camera.rotation.y = P.yaw;
-    camera.rotation.x = P.pitch;
+    if (Q.get('mode') === 'walk') {
+      MODE.state = 'walk';
+      document.body.classList.add('walking');
+      document.body.classList.remove('overview');
+    } else if (Q.get('mode') === 'over1') {
+      MODE.state = 'overview';
+      MODE.floor = 1;
+      setDollhouse(1);
+    }
+    modeUpdate(0);
   }
   sky.position.set(camera.position.x, 0, camera.position.z);
   renderer.render(scene, camera);
   readyFrames++;
-  if (SHOT) {
+  if (SHOT && !grabbed) {
     const allTex = texPending > 0 && texDone >= texPending;
     if ((allTex && readyFrames > 4) || readyFrames > 260) {
+      grabbed = true;
       try {
         const d = renderer.domElement.toDataURL('image/png');
         const ta = document.createElement('div');
@@ -2597,9 +2606,9 @@ function loop(now) {
         document.body.appendChild(ta);
         document.title = 'READY';
       } catch (e) { document.title = 'GRABFAIL'; }
-      return;
     }
   }
+  if (grabbed && Q.get('live') !== '1') return;
   // keep producing frames: headless capture needs a live canvas
   if (readyFrames === 2) {
     renderer.shadowMap.autoUpdate = false;
@@ -2613,3 +2622,264 @@ function loop(now) {
 /* shadow map is baked once: the sun and the building never move */
 renderer.shadowMap.autoUpdate = true;
 requestAnimationFrame(loop);
+/* ============================================================
+   presentation: dollhouse overview, room names, fly-to-room
+   ============================================================ */
+
+const CLIP_Y = 1.38;
+const NO_CLIP = ['grass', 'leafCard', 'lamp', 'cove', 'soil', 'paving', 'terracotta', 'bark', 'leaf', 'leafDark'];
+renderer.localClippingEnabled = true;
+
+const PL_UP = new THREE.Plane(new THREE.Vector3(0, -1, 0), CLIP_Y);
+const PL_UP1 = new THREE.Plane(new THREE.Vector3(0, -1, 0), A.f1 + CLIP_Y);
+const PL_LO1 = new THREE.Plane(new THREE.Vector3(0, 1, 0), -(A.f1 - 0.16));
+
+let dollhouseFloor = null; // null = off, 0 or 1
+const SKIP_MATS = new Set(['grass', 'leafCard', 'soil', 'paving', 'terracotta', 'bark', 'leaf', 'leafDark']
+  .map((k) => M[k]).filter(Boolean));
+let clipTargets = null;
+
+function collectClipTargets() {
+  const seen = new Set();
+  const list = [];
+  scene.traverse((o) => {
+    const m = o.material;
+    if (!m) return;
+    const arr = Array.isArray(m) ? m : [m];
+    arr.forEach((mm) => {
+      if (!mm || seen.has(mm)) return;
+      seen.add(mm);
+      if (SKIP_MATS.has(mm)) return;
+      if (mm.type === 'ShaderMaterial') return;
+      if (mm === shadowMat) return;
+      list.push(mm);
+    });
+  });
+  return list;
+}
+
+function setDollhouse(floor) {
+  if (dollhouseFloor === floor) return;
+  dollhouseFloor = floor;
+  const planes = floor === null ? null : floor === 0 ? [PL_UP] : [PL_UP1, PL_LO1];
+  if (!clipTargets) clipTargets = collectClipTargets();
+  clipTargets.forEach((m) => {
+    m.clippingPlanes = planes;
+    m.clipShadows = !!planes;
+    m.needsUpdate = true;
+  });
+  renderer.shadowMap.needsUpdate = true;
+}
+
+/* ---------- rooms ---------- */
+const ROOMS = [
+  { id: 'hall', label: 'المدخل', x: 6.9, z: -2.8, yaw: 0, pitch: -0.04, lvl: 0 },
+  { id: 'dining', label: 'السفرة', x: 2.3, z: -2.8, yaw: 0, pitch: -0.06, lvl: 0 },
+  { id: 'living', label: 'الريسبشن', x: 6.55, z: -7.1, yaw: 0.86, pitch: -0.04, lvl: 0 },
+  { id: 'kitchen', label: 'المطبخ', x: 10.25, z: -6.4, yaw: 0.06, pitch: -0.05, lvl: 0 },
+  { id: 'stair', label: 'السلّم', x: 6.3, z: -3.6, yaw: -0.7, pitch: 0.1, lvl: 0 },
+  { id: 'master', label: 'غرفة النوم الرئيسية', x: 3.2, z: -6.6, yaw: 0, pitch: -0.02, lvl: 1 },
+  { id: 'bed2', label: 'غرفة نوم ٢', x: 2.3, z: -2.8, yaw: 0, pitch: -0.03, lvl: 1 },
+  { id: 'bath', label: 'الحمام', x: 11.5, z: -7.2, yaw: 0.1, pitch: -0.03, lvl: 1 },
+];
+
+const roomBar = $('#rooms');
+const labelLayer = $('#labels');
+
+// floor switch first, then the rooms of that floor
+const floorBar = document.createElement('div');
+floorBar.style.cssText = 'display:flex;gap:7px;flex:0 0 auto';
+const fBtns = [0, 1].map((f) => {
+  const b = document.createElement('button');
+  b.textContent = f === 0 ? 'الدور الأرضي' : 'الدور الأول';
+  b.dataset.floor = String(f);
+  b.addEventListener('click', () => showFloor(f));
+  floorBar.appendChild(b);
+  return b;
+});
+roomBar.appendChild(floorBar);
+
+const sep = document.createElement('div');
+sep.style.cssText = 'flex:0 0 1px;background:rgba(217,182,117,.25);margin:4px 3px';
+roomBar.appendChild(sep);
+
+ROOMS.forEach((r) => {
+  const b = document.createElement('button');
+  b.textContent = r.label;
+  b.dataset.id = r.id;
+  b.addEventListener('click', () => goRoom(r));
+  roomBar.appendChild(b);
+});
+const btnWalk = document.createElement('button');
+btnWalk.textContent = 'امشي بنفسي';
+btnWalk.style.borderColor = 'rgba(217,182,117,.65)';
+btnWalk.addEventListener('click', () => goRoom(ROOMS[0]));
+roomBar.appendChild(btnWalk);
+
+const labelEls = ROOMS.map((r) => {
+  const d = document.createElement('div');
+  d.className = 'lbl';
+  d.textContent = r.label;
+  d.style.opacity = '0';
+  labelLayer.appendChild(d);
+  return d;
+});
+
+/* ---------- modes ---------- */
+const MODE = { state: 'overview', t: 0, dur: 1.15, from: null, to: null, then: null, floor: 0 };
+const OVER = { x: 6.685, z: 4.2, yaw: 0, pitch: -0.74 };
+
+function overCam(floor) {
+  return { x: OVER.x, y: 11.6 + (floor ? A.f1 : 0), z: OVER.z, yaw: OVER.yaw, pitch: OVER.pitch };
+}
+
+function easeInOut(t) {
+  return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+}
+
+function shortestAngle(a, b) {
+  let d = (b - a) % (Math.PI * 2);
+  if (d > Math.PI) d -= Math.PI * 2;
+  if (d < -Math.PI) d += Math.PI * 2;
+  return a + d;
+}
+
+function cameraState() {
+  return { x: camera.position.x, y: camera.position.y, z: camera.position.z, yaw: camera.rotation.y, pitch: camera.rotation.x };
+}
+
+function flyTo(target, then) {
+  MODE.from = cameraState();
+  MODE.to = target;
+  MODE.to.yaw = shortestAngle(MODE.from.yaw, target.yaw);
+  MODE.t = 0;
+  MODE.state = 'fly';
+  MODE.then = then || null;
+  roomBar.querySelectorAll('button').forEach((b) => b.classList.remove('on'));
+}
+
+function showFloor(f) {
+  MODE.floor = f;
+  fBtns.forEach((b) => b.classList.toggle('on', Number(b.dataset.floor) === f));
+  if (MODE.state === 'overview') {
+    setDollhouse(f);
+    const c = overCam(f);
+    camera.position.set(c.x, c.y, c.z);
+  } else {
+    const c = overCam(f);
+    MODE.state = 'fly';
+    MODE.from = cameraState();
+    MODE.to = { x: c.x, y: c.y, z: c.z, yaw: OVER.yaw, pitch: OVER.pitch };
+    MODE.t = 0;
+    MODE.then = () => {
+      setDollhouse(f);
+      MODE.state = 'overview';
+      document.body.classList.remove('walking');
+      document.body.classList.add('overview');
+    };
+  }
+}
+
+function goRoom(r) {
+  setDollhouse(null);
+  const y = (r.lvl ? A.f1 : 0) + P.eye;
+  flyTo({ x: r.x, y: y, z: r.z, yaw: r.yaw, pitch: r.pitch }, () => {
+    P.x = r.x;
+    P.z = r.z;
+    P.lvl = r.lvl;
+    P.y = r.lvl ? A.f1 : 0;
+    P.yaw = r.yaw;
+    P.pitch = r.pitch;
+    velX = velZ = 0;
+    MODE.state = 'walk';
+    document.body.classList.add('walking');
+    document.body.classList.remove('overview');
+    const b = roomBar.querySelector('button[data-id="' + r.id + '"]');
+    if (b) b.classList.add('on');
+  });
+}
+
+function goOverview() {
+  const f = P.lvl;
+  MODE.floor = f;
+  fBtns.forEach((b) => b.classList.toggle('on', Number(b.dataset.floor) === f));
+  MODE.state = 'fly';
+  MODE.from = cameraState();
+  const c = overCam(f);
+  MODE.to = { x: c.x, y: c.y, z: c.z, yaw: OVER.yaw, pitch: OVER.pitch };
+  MODE.t = 0;
+  MODE.then = () => {
+    setDollhouse(f);
+    MODE.state = 'overview';
+    document.body.classList.remove('walking');
+    document.body.classList.add('overview');
+  };
+  roomBar.querySelectorAll('button').forEach((b) => b.classList.remove('on'));
+}
+$('#back').addEventListener('click', goOverview);
+
+/* ---------- per-frame ---------- */
+const projV = new THREE.Vector3();
+
+function projectLabels() {
+  for (let i = 0; i < ROOMS.length; i++) {
+    const r = ROOMS[i];
+    const el = labelEls[i];
+    if (MODE.state === 'overview' && r.lvl !== MODE.floor) {
+      el.style.opacity = '0';
+      continue;
+    }
+    projV.set(r.x, (r.lvl ? A.f1 : 0) + 1.3, r.z);
+    projV.project(camera);
+    if (projV.z > 1 || Math.abs(projV.x) > 1.2 || Math.abs(projV.y) > 1.2) {
+      el.style.opacity = '0';
+      continue;
+    }
+    el.style.left = ((projV.x * 0.5 + 0.5) * window.innerWidth).toFixed(1) + 'px';
+    el.style.top = ((-projV.y * 0.5 + 0.5) * window.innerHeight).toFixed(1) + 'px';
+    el.style.opacity = MODE.state === 'overview' ? '1' : '0';
+  }
+}
+
+function modeUpdate(dt) {
+  if (MODE.state === 'overview') {
+    camera.position.set(OVER.x, 11.6 + (MODE.floor ? A.f1 : 0), OVER.z);
+    camera.rotation.y = OVER.yaw;
+    camera.rotation.x = OVER.pitch;
+    camera.rotation.z = 0;
+    projectLabels();
+    return;
+  }
+  if (MODE.state === 'fly') {
+    MODE.t += dt / MODE.dur;
+    const k = easeInOut(clamp(MODE.t, 0, 1));
+    camera.position.set(
+      lerp(MODE.from.x, MODE.to.x, k),
+      lerp(MODE.from.y, MODE.to.y, k),
+      lerp(MODE.from.z, MODE.to.z, k)
+    );
+    camera.rotation.y = lerp(MODE.from.yaw, MODE.to.yaw, k);
+    camera.rotation.x = lerp(MODE.from.pitch, MODE.to.pitch, k);
+    camera.rotation.z = 0;
+    if (MODE.t >= 1) {
+      const then = MODE.then;
+      MODE.then = null;
+      if (then) then();
+      else MODE.state = 'walk';
+    }
+    return;
+  }
+  update(dt);
+  projectLabels();
+}
+
+/* ---------- start in the dollhouse ---------- */
+setDollhouse(0);
+fBtns[0].classList.add('on');
+document.body.classList.add('overview');
+MODE.state = 'overview';
+const c0 = overCam(0);
+camera.position.set(c0.x, c0.y, c0.z);
+camera.rotation.y = OVER.yaw;
+camera.rotation.x = OVER.pitch;
+P.y = 0;
