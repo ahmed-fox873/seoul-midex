@@ -24,7 +24,11 @@
   #bar{height:100%;width:4%;background:var(--gold);transition:width .3s ease}
   #fail{position:fixed;inset:0;z-index:40;display:none;place-items:center;background:var(--ink);
     color:#f2efe9;text-align:center;padding:28px;line-height:1.9;font-size:15px}
+  #fail .box{max-width:330px}
   #fail b{color:var(--gold);display:block;font-size:17px;margin-bottom:10px;letter-spacing:.04em}
+  #fail p{margin:0 0 16px;font-size:13.5px;opacity:.82;line-height:1.85}
+  #fail button{appearance:none;border:1px solid rgba(217,182,117,.5);background:rgba(217,182,117,.12);
+    color:#f2efe9;font:inherit;font-size:13px;padding:9px 18px;border-radius:999px;cursor:pointer}
   #stick{position:fixed;width:156px;height:156px;margin:-78px 0 0 -78px;border-radius:50%;
     border:1px solid rgba(217,182,117,.42);background:rgba(10,12,16,.22);display:none;z-index:6;
     pointer-events:none;backdrop-filter:blur(2px)}
@@ -70,7 +74,11 @@
 
 <div id="veil"><div class="in"><div class="mk">MIDEX</div><div class="track"><div id="bar"></div></div></div></div>
 
-<div id="fail"><div><b>المتصفح مش بيدعم 3D</b>افتح الصفحة من Chrome على الموبايل أو من متصفح حديث على الكمبيوتر.</div></div>
+<div id="fail"><div class="box">
+  <b id="failTitle">الصفحة مش شغالة</b>
+  <p id="failMsg">حصل خطأ. جرّب تفتحها تاني.</p>
+  <button onclick="location.reload()">جرّب تاني</button>
+</div></div>
 
 <div id="stick"><div id="knob"></div></div>
 <div id="labels"></div>
@@ -86,6 +94,13 @@
   window.addEventListener('error', function(e){ logErr((e.message||'err')+' @'+(e.filename||'')+':'+(e.lineno||'')); });
   ['error','warn'].forEach(function(k){ var o=console[k].bind(console); console[k]=function(){ var a=[].slice.call(arguments).map(function(x){return (x&&x.message)?x.message:String(x);}).join(' '); if(a.length>400) a=a.slice(0,400); logErr(k+':'+a); o.apply(console, arguments); }; });
   window.addEventListener('unhandledrejection', function(e){ logErr('rej:'+(e.reason&&e.reason.message||e.reason)); });
+  window.addEventListener('error', function(e){ if(window.showFailure && !window.__renderedOnce) window.showFailure(e.error||{message:e.message}, 'الصفحة وقفت', (e.message||'')+' @'+(e.lineno||'')); });
+  setTimeout(function(){
+    if (!window.__renderedOnce) {
+      var reason = (window.__errs && window.__errs.length) ? window.__errs[window.__errs.length-1] : '';
+      if (window.showFailure) window.showFailure(null, 'الرسم ما بدأش', reason || 'الصفحة فتحت بس مفيش صورة ات رسمت. ابعتلي الصورة دي.');
+    }
+  }, 9000);
 </script>
 <script type="module" src="./app.js"></script>
 <script>

@@ -6,6 +6,28 @@ import * as THREE from './three.module.min.js';
    ============================================================ */
 
 const $ = (s) => document.querySelector(s);
+
+/* every failure path ends here, so a broken page is never a black rectangle */
+function showFailure(err, title, msg) {
+  if (window.__failed) return;
+  window.__failed = true;
+  const el = document.getElementById('fail');
+  const t = document.getElementById('failTitle');
+  const m = document.getElementById('failMsg');
+  const reason = err ? (err.message || String(err)) : '';
+  if (t && title) t.textContent = title;
+  if (m) m.textContent = msg || reason || 'حصل خطأ غير معروف.';
+  if (el) el.style.display = 'grid';
+  try {
+    window.__lastFailure = { at: new Date().toISOString(), title: title || '', reason: reason || msg || '' };
+    const d = document.createElement('div');
+    d.id = 'failReason';
+    d.style.cssText = 'position:fixed;left:8px;bottom:8px;z-index:60;font:10px/1.4 ui-monospace,monospace;color:#8a8578;max-width:70%;word-break:break-word';
+    d.textContent = (title ? title + ' — ' : '') + (reason || msg || '');
+    document.body.appendChild(d);
+  } catch (e) {}
+}
+window.showFailure = showFailure;
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const lerp = (a, b, t) => a + (b - a) * t;
 
@@ -28,8 +50,9 @@ try {
 }
 
 if (!renderer || !renderer.getContext()) {
-  $('#fail').style.display = 'grid';
-  $('#veil').style.display = 'none';
+  const v = $('#veil');
+  if (v) v.style.display = 'none';
+  showFailure(null, 'المتصفح مش بيدعم 3D', 'افتح الصفحة من Chrome على الموبايل أو من متصفح حديث على الكمبيوتر.');
   throw new Error('no webgl');
 }
 
@@ -2361,6 +2384,8 @@ const P = {
   speed: 2.05,
 };
 
+const Q = new URLSearchParams(location.search);
+
 /* ---------- height above the two floors ---------- */
 function stairHeight(x, z) {
   for (let i = 0; i < STAIRZONES.length; i++) {
@@ -2614,7 +2639,6 @@ function adapt(dt) {
 }
 
 /* ---------- optional camera override for stills ---------- */
-const Q = new URLSearchParams(location.search);
 if (Q.get('x')) P.x = parseFloat(Q.get('x'));
 if (Q.get('z')) P.z = parseFloat(Q.get('z'));
 if (Q.get('yaw')) P.yaw = parseFloat(Q.get('yaw'));
@@ -2634,6 +2658,8 @@ let grabbed = false;
 const shotStart = performance.now();
 let readyFrames = 0;
 function loop(now) {
+  try {
+  if (window.__failed) return;
   const dt = Math.min(0.05, (now - last) / 1000);
   last = now;
   if (!SHOT) {
@@ -2656,6 +2682,7 @@ function loop(now) {
   sky.position.set(camera.position.x, 0, camera.position.z);
   renderer.render(scene, camera);
   readyFrames++;
+  window.__renderedOnce = true;
   if (SHOT && !grabbed) {
     const allTex = texPending > 0 && texDone >= texPending;
     if ((allTex && readyFrames > 4) || readyFrames > 260) {
@@ -2680,6 +2707,9 @@ function loop(now) {
     if (v) v.classList.add('off');
   }
   requestAnimationFrame(loop);
+  } catch (err) {
+    showFailure(err);
+  }
 }
 
 /* shadow map is baked once: the sun and the building never move */
