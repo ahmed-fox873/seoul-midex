@@ -39,6 +39,27 @@
     font-size:11px;letter-spacing:.14em;color:rgba(244,239,228,.86);
     padding:6px 11px;border-radius:999px;background:rgba(8,10,13,.42);
     border:1px solid rgba(217,182,117,.22);backdrop-filter:blur(6px)}
+  #labels{position:fixed;inset:0;z-index:4;pointer-events:none}
+  .lbl{position:absolute;transform:translate(-50%,-50%);white-space:nowrap;
+    font-size:11px;letter-spacing:.16em;color:#f6f1e6;padding:5px 10px;border-radius:999px;
+    background:rgba(8,10,13,.55);border:1px solid rgba(217,182,117,.30);
+    backdrop-filter:blur(4px);transition:opacity .35s ease}
+  .lbl::after{content:"";position:absolute;left:50%;top:100%;width:1px;height:14px;
+    background:linear-gradient(to bottom,rgba(217,182,117,.7),rgba(217,182,117,0));transform:translateX(-50%)}
+  #rooms{position:fixed;left:0;right:0;bottom:0;z-index:7;display:flex;gap:7px;
+    padding:14px 14px calc(16px + env(safe-area-inset-bottom));overflow-x:auto;
+    scrollbar-width:none;-webkit-overflow-scrolling:touch;
+    background:linear-gradient(to top,rgba(8,10,13,.90),rgba(8,10,13,0))}
+  #rooms::-webkit-scrollbar{display:none}
+  #rooms button{flex:0 0 auto;appearance:none;border:1px solid rgba(217,182,117,.32);
+    background:rgba(255,255,255,.05);color:#efe9dd;font:inherit;font-size:12.5px;
+    padding:9px 14px;border-radius:999px;cursor:pointer;transition:.2s;letter-spacing:.04em}
+  #rooms button:active,#rooms button.on{background:var(--gold);color:#14100a;border-color:var(--gold);font-weight:600}
+  #back{position:fixed;top:14px;left:14px;z-index:7;font-size:11.5px;letter-spacing:.1em;
+    color:#f4efe4;padding:6px 12px;border-radius:999px;background:rgba(8,10,13,.5);
+    border:1px solid rgba(217,182,117,.28);backdrop-filter:blur(6px);cursor:pointer;display:none}
+  body.walking #back{display:block}
+  body.overview #hint{display:none}
   body.shot #hint,body.shot #floor,body.shot #stick,body.shot #vig{display:none!important}
   @media (max-height:520px){#hint{bottom:14px;font-size:11px}}
 </style>
@@ -52,6 +73,9 @@
 <div id="fail"><div><b>المتصفح مش بيدعم 3D</b>افتح الصفحة من Chrome على الموبايل أو من متصفح حديث على الكمبيوتر.</div></div>
 
 <div id="stick"><div id="knob"></div></div>
+<div id="labels"></div>
+<div id="rooms"></div>
+<div id="back">منظر عام</div>
 <div id="hint">اسحب للبص · حرّك من تحت</div>
 <div id="floor">الدور الأرضي</div>
 
