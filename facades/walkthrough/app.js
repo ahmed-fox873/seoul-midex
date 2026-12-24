@@ -86,14 +86,19 @@ const loadedTex = new Map();
 let texPending = 0;
 let texDone = 0;
 
-function loadTex(file, srgb) {
+function loadTex(file, srgb, onReady) {
   const key = file + (srgb ? '|s' : '');
-  if (loadedTex.has(key)) return loadedTex.get(key);
+  if (loadedTex.has(key)) {
+    const cached = loadedTex.get(key);
+    if (onReady) onReady(cached);
+    return cached;
+  }
   const t = texLoader.load(
     TEX_BASE + file,
     () => {
       texDone++;
       updateProgress();
+      if (onReady) onReady(t);
     },
     undefined,
     () => {
@@ -113,10 +118,19 @@ function loadTex(file, srgb) {
 }
 
 function updateProgress() {
-  const el = $('#bar');
-  if (!el) return;
   const p = texPending ? Math.round((texDone / texPending) * 100) : 100;
-  el.style.width = Math.max(4, p) + '%';
+  const el = $('#bar');
+  if (el) el.style.width = Math.max(4, p) + '%';
+  const chip = document.getElementById('load');
+  if (!chip) return;
+  if (!texturesStarted) { chip.style.display = 'none'; return; }
+  if (texDone >= texPending && texPending > 0) {
+    chip.style.opacity = '0';
+    setTimeout(() => { chip.style.display = 'none'; }, 700);
+    return;
+  }
+  chip.style.display = 'block';
+  chip.textContent = 'بيحمّل الخامات ' + p + '%';
 }
 
 /* ---------- material library ---------- */
@@ -140,25 +154,49 @@ const MATSPEC = {
 const M = {}; // built materials
 const TILES = {}; // metres per texture repeat
 
+const DEFERRED = [];
 function buildMaterial(name, spec) {
-  const col = loadTex(spec.col, true);
-  const nrm = loadTex(spec.nrm, false);
-  const orm = loadTex(spec.orm, false);
   const mat = new THREE.MeshStandardMaterial({
-    map: col,
-    normalMap: nrm,
-    roughnessMap: orm,
-    metalnessMap: orm,
-    aoMap: orm,
-    aoMapIntensity: 0.85,
     color: spec.tint,
     roughness: spec.rough !== undefined ? spec.rough : 1.0,
-    metalness: 1.0,
+    metalness: 0.0,
     envMapIntensity: 0.9,
   });
   mat.normalScale = new THREE.Vector2(name === 'plaster' || name === 'plasterCool' ? 0.35 : 0.85, name === 'plaster' || name === 'plasterCool' ? 0.35 : 0.85);
   TILES[name] = spec.tile;
+  DEFERRED.push({ mat, spec, name });
   return mat;
+}
+
+/* the scene is visible before a single texture arrives; the maps stream in
+   afterwards and each material upgrades itself when its files land */
+let texturesStarted = false;
+function startTextures() {
+  if (texturesStarted) return;
+  texturesStarted = true;
+  const HERO = { plaster: 1, stone: 1, wood: 1, granite: 1 };
+  DEFERRED.forEach(({ mat, spec, name }) => {
+    // a map is attached only once its file has actually arrived, so a failed
+    // or half-finished download leaves a coloured surface, never a black one
+    loadTex(spec.col, true, (t) => {
+      mat.map = t;
+      mat.needsUpdate = true;
+    });
+    if (HERO[name]) {
+      loadTex(spec.nrm, false, (t) => {
+        mat.normalMap = t;
+        mat.needsUpdate = true;
+      });
+    }
+    loadTex(spec.orm, false, (t) => {
+      mat.roughnessMap = t;
+      mat.metalnessMap = t;
+      mat.aoMap = t;
+      mat.aoMapIntensity = 0.85;
+      mat.metalness = 1.0;
+      mat.needsUpdate = true;
+    });
+  });
 }
 for (const k in MATSPEC) M[k] = buildMaterial(k, MATSPEC[k]);
 
@@ -2683,6 +2721,7 @@ function loop(now) {
   renderer.render(scene, camera);
   readyFrames++;
   window.__renderedOnce = true;
+  if (readyFrames === 2) startTextures();
   if (SHOT && !grabbed) {
     const allTex = texPending > 0 && texDone >= texPending;
     if ((allTex && readyFrames > 4) || readyFrames > 260) {
