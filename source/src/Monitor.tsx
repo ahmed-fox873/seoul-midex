@@ -3,14 +3,52 @@ import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import catchments from './data/catchments.json'
 import travel from './data/travel.json'
+import basinsData from './data/basins-map.json'
+import centres from './data/basin-centres.json'
+import basinNames from './data/basin-names.json'
+import GOVS from './data/govs-points.json'
 import { fetchCatchmentRain, type Ring, type TownSeries } from './lib/catchment'
-import { fetchRainField, type Cell } from './lib/rainfield'
-import { stamp } from './lib/time'
+import { fetchForecastGrid, fetchWadiSeries, gridValueAt, fetchPointNow, fetchPointRain, fetchSnapshot, type ForecastGrid, type PointNow, type PointRain, type Reading } from './lib/places'
+import { agoWords, stamp } from './lib/time'
 
 type Lang = 'ar' | 'en'
 type Town = { hybas_id: number; area_km2: number; ring: Ring }
+type Basin = { id: number; area: number; rings: [number, number][][] }
+type Centre = { id: number; lat: number; lon: number; a: number }
+type Gov = { id: number; ar: string; en: string; lat: number; lon: number }
 
 const TOWNS = catchments.towns as unknown as Record<string, Town>
+/** The national layer is 479 basins: 414 HydroBASINS level-7 and 65 delineated for Sinai, simplified
+ *  to 0.008° for the map so the page does not carry the full survey geometry on a phone. */
+const BASINS = (basinsData as unknown as { basins: Basin[] }).basins
+const CENTRES = centres as unknown as Centre[]
+const GOVERNORATES = GOVS as unknown as Gov[]
+/** Basin names from the GeoNames Egypt dump: the nearest populated place inside the basin, or the
+ *  nearest one within 35 km of its centre. 152 of 479 carry a name; the rest sit in desert with no
+ *  settlement in or near them, and an unnamed basin is honest where an invented label is not.
+ *  The label shows the name only: the distance from that settlement to the outlet belongs on the
+ *  basin page, so a name never implies water arrives at the town that gave the basin its name. */
+type BasinName = { id: number; name: string; ar: string; ar_t?: string; dist_km: number; via: string }
+const NAMES = new Map((basinNames as unknown as BasinName[]).map((n) => [n.id, n]))
+/** Names that sit on a drawn basin. The five detailed wadis are separate markers, not basin names;
+ *  counting them made the caption read 194 while the names file held 189. */
+const BASIN_IDS = new Set(BASINS.map((b) => b.id))
+const NAMED_DRAWN = [...NAMES.keys()].filter((id) => BASIN_IDS.has(id)).length
+
+/** The map's own place names, drawn by us.
+ *
+ *  The basemap carries no text at all (see the tile layer below), so these are the only country
+ *  and sea labels a reader sees, and every one of them is a name the site stands behind. Palestine
+ *  is here because the owner's rule is that it shows as Palestine, and a provider's tile cannot be
+ *  trusted to print that: Esri's canvas bases print ISRAEL over this exact view, baked into the
+ *  pixels, with nothing to override. */
+const GEO_LABELS: { ar: string; en: string; lat: number; lon: number; sea?: boolean }[] = [
+  { ar: 'البحر المتوسط', en: 'Mediterranean', lat: 32.05, lon: 29.0, sea: true },
+  { ar: 'فلسطين', en: 'Palestine', lat: 31.52, lon: 34.95 },
+  { ar: 'مصر', en: 'Egypt', lat: 25.4, lon: 27.6 },
+  { ar: 'سيناء', en: 'Sinai', lat: 29.6, lon: 33.9 },
+  { ar: 'البحر الأحمر', en: 'Red Sea', lat: 24.4, lon: 35.75, sea: true },
+]
 
 const AR_NAME: Record<string, string> = {
   'Ras Gharib': 'رأس غارب', Hurghada: 'الغردقة', Safaga: 'سفاجة',
@@ -18,7 +56,7 @@ const AR_NAME: Record<string, string> = {
 }
 const nameOf = (n: string, lang: Lang) => (lang === 'ar' ? AR_NAME[n] ?? n : n)
 
-/** Screening thresholds are our own choice, not a published standard, and the page says so.
+/** Screening thresholds are our own choice, not a published standard, and the method page says so.
  *  They are depth over the catchment in 48 hours (24 past + 24 forecast), in mm. */
 const LEVELS = [
   { max: 0.5, key: 'quiet' },
@@ -27,60 +65,156 @@ const LEVELS = [
   { max: 30, key: 'high' },
   { max: Infinity, key: 'severe' },
 ] as const
-
 const levelOf = (mm: number) => LEVELS.find((l) => mm < l.max)!.key
 
 const COPY = {
   ar: {
-    title: 'حالة المدن الساحلية الآن',
-    sub: 'مطر تراكم على حوض كل وادٍ، آخر 24 ساعة والقادمة، من شبكة نموذج الطقس.',
-    dry: 'تقدير من شبكة النموذج لا قياس أرضي: أعلى متوسط على الأحواض {p} مم في الـ24 ساعة الماضية و{n} مم في الـ24 القادمة.',
-    colTown: 'المدينة', colRain: 'تراكم 48 ساعة', colLevel: 'المستوى', colTravel: 'وصول الماء',
+    title: 'المطر الآن',
+    sub: 'أمطار مرصودة بالأقمار، وقراءة من شبكة النموذج لكل محافظة، وتوقّع 24 ساعة قادمة لكل حوض.',
+    govTitle: 'المحافظات · {n}',
+    govSub: 'الحرارة والرطوبة والرياح والمطر من القراءة نفسها، عند عاصمة كل محافظة.',
+    govLoading: 'جارٍ قراءة المحافظات…',
+    govErr: 'تعذّرت قراءة المحافظات الآن، ولا تُعرض أرقام قديمة مكانها.',
+    fcUnavailable: 'تعذّرت قراءة التوقّع الآن، ولا تُعرض أرقام مكانه.',
+    gridCached: 'شبكة النموذج من قراءة محفوظة، لا من قراءة الآن · {t} · {d}',
+    cachedMark: 'قراءة محفوظة',
+    fcTitle: 'التوقّع · 24 ساعة قادمة',
+    fcDry: 'لا حوض فوق نصف مليمتر من {n} حوضًا · أعلى تراكم {p} مم',
+    fcWet: '{k} حوضًا فوق نصف مليمتر من {n} · أعلى تراكم {p} مم',
+    wadiTitle: 'الأحواض المفصّلة · خمس مدن ساحلية',
+    wadiSub: 'تراكم 48 ساعة من 30 نقطة داخل كل حوض، وزمن وصول الماء من شكل الحوض.',
+    colTown: 'المدينة', colRain: 'تراكم 48 ساعة', colLevel: 'المستوى', colTravel: 'وصول الماء', travelPm: 'لو أمطرت · ±40٪',
     quiet: 'هادئ', low: 'منخفض', moderate: 'متوسط', high: 'مرتفع', severe: 'شديد',
-    points: 'نقطة', ptsShort: 'نقطة', coverage: 'التغطية: خمس مدن ساحلية يحصرها حوض يصب في البحر. مدن الوادي غير مغطاة بعد، لأن الحوض الذي يحتويها هو مجرى النيل نفسه ولا معنى له كحوض سيل.',
-    method2: 'زمن وصول الماء: معادلة كيربتش لزمن التركيز، {f}، حيث L أطول مسار للجريان بالأمتار من مخرج الحوض إلى أعلى نقطة فيه، و S الميل بين الطرفين. قِيس كلاهما من مضلع الحوض وارتفاعات نموذج رقمي. المعادلة معايَرة على أحواض أصغر من 50 كم² وهذه بين 200 و1500 كم²، فنعرض مدى ±40٪ حول الرقم لا رقمًا واحدًا.',
-    method: 'العتبات اختيارنا لا معيار منشور: نصف مليمتر هادئ، 5 منخفض، 15 متوسط، 30 مرتفع. التراكم هو متوسط العمق على النقاط الواقعة داخل الحوض، بالمليمتر، لا مجموع مستطيل يحده ولا حجم.',
-    synth: 'قاعدة أخذ العينات اختُبرت على حقل اصطناعي ذي قلب حاد، ولم تُختبر بعد على مطر حقيقي.',
+    points: 'نقطة', ptsShort: 'نقطة',
     loading: 'جارٍ قراءة المطر…', err: 'تعذّرت القراءة الآن، ولا تُعرض أرقام قديمة مكانها.', retry: 'إعادة المحاولة',
-    formula: 'Tc = 0.0195 × L^0.77 × S^-0.385',
     age: 'قُرئ', ago: 'منذ', min: 'دقيقة',
-    imerg: 'أمطار مرصودة من «جيز» (IMERG) · ناسا',
-    mapNote: 'الخريطة: أمطار مرصودة من الأقمار، ودوائر حقل التوقّع من شبكة النموذج. القائمة: شبكة النموذج نفسها التي تُجمع. لا تُقارن الأرقام رقمًا برقم.',
-    what: 'ما تعرضه هذه الصفحة اليوم: مطر مرصود بالأقمار الصناعية على مصر، ومطر متوقّع على خمسة أحواض ساحلية، محسوبًا من شبكة النموذج لا من قياس أرضي.',
-    keyObs: 'ألوان الخريطة: مطر مرصود بالأقمار الآن، لا توقّع. الأخضر خفيف والأحمر غزير، بمعدّل مم/ساعة.',
-    keyTown: 'الدائرة الفارغة: مدينة. ليست قياس مطر.',
-    keyCover: 'أربع مدن على البحر الأحمر ومدينة على البحر المتوسط. الباقي لم يُبنَ بعد.',
-    field: 'حقل التوقّع: مجموع 24 ساعة قادمة من شبكة النموذج، ولا تُرسم خلية تحت 0.5 ملم.',
-    fieldNone: 'لا خلية على أي من {n} نقطة مفحوصة.',
-    fieldSome: 'خلايا مرسومة من {n} نقطة مفحوصة:',
+    keyObs: 'مطر مرصود، لا توقّع · مم/ساعة · خفيف ← غزير · {frame}',
+    frameAt: 'إطار {t}، {ago}', frameLatest: 'آخر إطار متاح',
+    keyBasin: 'حوض: 24 ساعة قادمة · ○ مدينة',
+    mapNote: 'الخريطة: أمطار مرصودة من الأقمار، وأحواض ملوّنة بتوقّع النموذج. لا تُقارن الأرقام رقمًا برقم، ولا يعني بقعة مطر على الصورة أن الرقم بجانبها خطأ: الصورة قمر يرصد سحابة على نحو عشرة كيلومترات في نصف ساعة، والرقم تقدير نموذج لحوض كامل في ساعة؛ أداة مختلفة، وقد يختلفان ولا يكون أيّهما معطوبًا.',
+    basinsAll: '{k} باسم على شكلها',
+    pastWin: '٢٤ ساعة ماضية', nextWin: '٢٤ ساعة قادمة',
+    win24: '٢٤ ساعة قادمة', winNow: 'الآن', modelAt: 'تحديث النموذج',
+    method: 'الطريقة والحدود',
   },
   en: {
-    title: 'The coastal towns, now',
-    sub: 'Rain accumulated over each wadi catchment, past 24 hours and next, from the weather-model grid.',
-    dry: 'Estimate from the model grid, not a ground measurement: the highest catchment mean is {p} mm over the past 24 hours and {n} mm over the next 24.',
-    colTown: 'Town', colRain: '48-hour total', colLevel: 'Level', colTravel: 'Water arrives',
+    title: 'Rain now',
+    sub: 'Rain observed by satellite, a model reading for every governorate, and a 24-hour forecast for every basin.',
+    govTitle: 'Governorates · {n}',
+    govSub: 'Temperature, humidity, wind and rain from the same reading, at each governorate capital.',
+    govLoading: 'Reading the governorates…',
+    govErr: 'The governorate reading is unavailable, and nothing stale is shown in its place.',
+    fcUnavailable: 'The forecast reading is unavailable, and no figure is shown in its place.',
+    gridCached: 'Model grid from a cached reading, not a fresh one · {t} · {d}',
+    cachedMark: 'cached reading',
+    fcTitle: 'Forecast · next 24 hours',
+    fcDry: 'No basin above half a millimetre of {n} · highest {p} mm',
+    fcWet: '{k} basins above half a millimetre of {n} · highest {p} mm',
+    wadiTitle: 'Detailed basins · five coastal towns',
+    wadiSub: '48-hour total from 30 points inside each basin, and travel time from the basin shape.',
+    colTown: 'Town', colRain: '48-hour total', colLevel: 'Level', colTravel: 'Water arrives', travelPm: 'if it rains · ±40%',
     quiet: 'Quiet', low: 'Low', moderate: 'Moderate', high: 'High', severe: 'Severe',
-    points: 'points', ptsShort: 'pts', coverage: 'Coverage: five coastal towns whose containing basin reaches the sea. Nile-valley cities are not covered yet, because the polygon containing them is the Nile reach itself and means nothing as a wadi catchment.',
-    method2: 'Travel time: the Kirpich time-of-concentration formula, {f}, with L the longest flow path in metres from the basin outlet to its highest point and S the slope between them, both measured from the basin polygon and a digital elevation model. The formula was calibrated on basins under 50 km2 and these are 200 to 1,500 km2, so we show a range of plus or minus 40 percent rather than one number.',
-    method: 'Thresholds are our choice, not a published standard: 0.5 mm quiet, 5 low, 15 moderate, 30 high. The figure is the mean depth over the points inside the polygon, in millimetres, not a sum over its bounding box and not a volume.',
-    synth: 'The sampling rule was tested against a synthetic field with a sharp core, not yet against real rain.',
+    points: 'points', ptsShort: 'pts',
     loading: 'Reading rainfall…', err: 'This reading is unavailable, and nothing stale is shown in its place.', retry: 'Try again',
-    formula: 'Tc = 0.0195 × L^0.77 × S^-0.385',
     age: 'read', ago: 'ago', min: 'min',
-    imerg: 'Observed rain, NASA GIBS (IMERG)',
-    mapNote: 'Map: rain observed by satellite, plus the forecast field as circles from the model grid. List: the model grid it sums. The two are not compared number for number.',
-    what: 'What this page shows today: rain observed by satellite over Egypt, and forecast rain over five coastal catchments, summed from the model grid rather than from a rain gauge.',
-    keyObs: 'Map colours: rain observed by satellite now, not forecast. Green is light, red is heavy, in mm per hour.',
-    keyTown: 'Hollow ring: a town. Not a rain measurement.',
-    keyCover: 'Four towns on the Red Sea and one on the Mediterranean. The rest is not built yet.',
-    field: 'Forecast field: next-24-hour total from the model grid, drawn only where it reaches 0.5 mm.',
-    fieldNone: 'No cell at any of the {n} points sampled.',
-    fieldSome: 'Cells drawn out of the {n} points sampled:',
+    keyObs: 'Measured rain, not forecast · mm/h · light ← heavy · {frame}',
+    frameAt: 'frame {t}, {ago}', frameLatest: 'latest available frame',
+    keyBasin: 'Basin: next 24 h · ○ town',
+    mapNote: 'Map: rain observed by satellite, and basins coloured by the model forecast. They are not compared number for number, and a rain blob on the picture does not mean the figure beside it is wrong: the picture is a satellite seeing cloud about ten kilometres across, every half hour, and the figure is a model estimate for a whole basin over an hour. Different instruments, and they can differ without either being broken.',
+    basinsAll: '{k} named on their shape',
+    pastWin: 'past 24 h', nextWin: 'next 24 h',
+    win24: 'next 24 h', winNow: 'now', modelAt: 'model update',
+    method: 'Method and limits',
   },
 }
 
 const CACHE_MS = 30 * 60 * 1000
-const CACHE_KEY = 'seoul.precip.v1'
+const CACHE_KEY = 'seoul.precip.v2'
+
+/** The satellite layer is served from GIBS at `default/`, which means "the newest frame that
+ *  exists", not "now". On 23 Dec 2026 at 22:30 UTC the newest IMERG frame was 16:30 UTC — six
+ *  hours old — so calling the layer "now" was a claim the layer cannot support. Leaflet draws it
+ *  with <img>, whose response headers JS cannot read, so one small tile is fetched here for its
+ *  `layer-time-actual` header and the legend prints that time and its age. */
+const FRAME_PROBE =
+  'https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/IMERG_Precipitation_Rate_30min/default/GoogleMapsCompatible_Level6/5/13/18.png'
+
+function useSatelliteFrame() {
+  const [at, setAt] = useState<string | null>(null)
+  useEffect(() => {
+    let alive = true
+    fetch(FRAME_PROBE, { cache: 'no-store' })
+      .then((r) => {
+        const v = r.headers.get('layer-time-actual')
+        if (alive && v && !Number.isNaN(Date.parse(v))) setAt(v)
+      })
+      .catch(() => { /* no header, no time: the legend falls back to "latest available" */ })
+    return () => { alive = false }
+  }, [])
+  return at
+}
+
+/** Every basin's rain, one point per basin at its centre, in one request. 479 points is one call:
+ *  measured at 762 kB and 0.26 s on 23 Dec 2026. The five detailed wadis keep their 30-point
+ *  sampling below, and the page says which figure is which rather than mixing them silently. */
+function useBasinRain() {
+  const [state, setState] = useState<{ s: 'loading' | 'ok' | 'err'; rows?: PointRain[]; readAt?: string }>({ s: 'loading' })
+  useEffect(() => {
+    let alive = true
+    fetchPointRain(CENTRES.map((c) => ({ lat: c.lat, lon: c.lon })))
+      .then((r) => { if (alive) setState({ s: 'ok', rows: r.rows, readAt: r.readAt }) })
+      .catch(() => { if (alive) setState({ s: 'err' }) })
+    return () => { alive = false }
+  }, [])
+  return state
+}
+
+function useForecastGrid() {
+  const [g, setG] = useState<Reading<ForecastGrid> | null>(null)
+  useEffect(() => { let alive = true; fetchForecastGrid().then((x) => { if (alive) setG(x) }); return () => { alive = false } }, [])
+  return g
+}
+
+export type GovRow = PointNow & { rain: PointRain | null }
+
+/** One field, one window. The number printed on a governorate row and the colour of the basins over
+ *  that governorate are both the 24-hour total from the same grid: the row used to print a
+ *  15-minute "now" reading while the map was coloured by the next 24 hours, so a dry row could sit
+ *  under a coloured basin and look like a contradiction. */
+function useGovReadings() {
+  const [state, setState] = useState<{ s: 'loading' | 'ok' | 'err'; rows?: (GovRow | null)[]; readAt?: string; intervalS?: number; modelTime?: string; source?: string; stale?: boolean }>({ s: 'loading' })
+  useEffect(() => {
+    let alive = true
+    const pts = GOVERNORATES.map((g) => ({ lat: g.lat, lon: g.lon }))
+    // The published reading first; a live pair of calls only when the file is missing or stale.
+    fetchSnapshot()
+      .then((reading) => {
+        if (reading) {
+          const byId = new Map(reading.v.points.map((p) => [p.id, p]))
+          const rows = GOVERNORATES.map((g) => {
+            const p = byId.get(g.id)
+            return p ? { ...p.now, rain: p.rain } : null
+          })
+          // A published reading covers the country or it does not. One governorate short is a gap
+          // to print as a dash; half of them missing means the file is not the reading it claims
+          // to be, and the live call is the better answer.
+          if (rows.filter(Boolean).length >= GOVERNORATES.length - 2) {
+            if (alive) setState({ s: 'ok', rows, readAt: reading.v.readAt, intervalS: 3600, modelTime: reading.v.modelTime, source: reading.v.source, stale: reading.stale })
+            return
+          }
+        }
+        return Promise.all([fetchPointNow(pts), fetchPointRain(pts)])
+          .then(([nowRes, rainRes]) => {
+            if (!alive) return
+            const rows = nowRes.rows.map((n, i) => ({ ...n, rain: rainRes.rows[i] ?? null }))
+            setState({ s: 'ok', rows, readAt: nowRes.readAt, intervalS: nowRes.intervalS, modelTime: rainRes.modelTime, source: 'open-meteo', stale: false })
+          })
+      })
+      .catch(() => { if (alive) setState({ s: 'err' }) })
+    return () => { alive = false }
+  }, [])
+  return state
+}
 
 function useRain(towns: string[]) {
   const [state, setState] = useState<{ s: 'loading' | 'ok' | 'err'; series?: TownSeries[]; readAt?: string; cached?: boolean }>({ s: 'loading' })
@@ -98,16 +232,26 @@ function useRain(towns: string[]) {
       }
     } catch { /* a cache that cannot be read is not an error */ }
     setState({ s: 'loading' })
-    fetchCatchmentRain(towns.map((t) => ({ town: t, ring: TOWNS[t].ring })))
-      .then((r) => {
+    // The published file first: the refresh job samples these five basins with the same sampler and
+    // writes the series, so a reader is not charged a 150-point live call. The live call is what a
+    // build with no file falls back to, and the local cache is what a failed call falls back to.
+    fetchWadiSeries()
+      .then((w) => {
         if (!alive) return
-        setState({ s: 'ok', series: r.series, readAt: r.readAt })
-        try { localStorage.setItem(CACHE_KEY, JSON.stringify({ readAt: r.readAt, series: r.series, towns })) } catch {}
+        if (w) {
+          setState({ s: 'ok', series: w.v.series, readAt: w.v.readAt, cached: w.stale })
+          try { localStorage.setItem(CACHE_KEY, JSON.stringify({ readAt: w.v.readAt, series: w.v.series, towns })) } catch {}
+          return
+        }
+        return fetchCatchmentRain(towns.map((t) => ({ town: t, ring: TOWNS[t].ring })))
+          .then((r) => {
+            if (!alive) return
+            setState({ s: 'ok', series: r.series, readAt: r.readAt })
+            try { localStorage.setItem(CACHE_KEY, JSON.stringify({ readAt: r.readAt, series: r.series, towns })) } catch {}
+          })
       })
       .catch(() => {
         if (!alive) return
-        // Same rule as the front card: a saved series is shown only while it is recent,
-        // labelled as saved with its age. Past the window the honest state is an error.
         try {
           const c = JSON.parse(localStorage.getItem(CACHE_KEY) || 'null')
           if (c?.series && c.readAt && Date.now() - Date.parse(c.readAt) < 2 * 3600e3) {
@@ -121,229 +265,308 @@ function useRain(towns: string[]) {
   return { ...state, retry: () => setN((x) => x + 1) }
 }
 
+const fillFor = (mm: number) =>
+  mm >= 30 ? '#D2503C' : mm >= 15 ? '#E8913B' : mm >= 5 ? '#E8D45A' : mm >= 0.5 ? '#7ED07E' : '#63B3D0'
+
 export function Monitor({ lang }: { lang: Lang }) {
   const t = COPY[lang]
   const names = Object.keys(TOWNS)
   const rain = useRain(names)
-  const [field, setField] = useState<{ cells: Cell[]; sampled: number; readAt: string } | null>(null)
-  const [fieldErr, setFieldErr] = useState(false)
-  const fieldLayer = useRef<L.LayerGroup | null>(null)
+  const basins = useBasinRain()
+  const grid = useForecastGrid()
+  const govs = useGovReadings()
+  const frame = useSatelliteFrame()
+  const frameLabel = frame
+    ? t.frameAt.replace('{t}', stamp(frame, lang)).replace('{ago}', agoWords(Date.now() - Date.parse(frame), lang))
+    : t.frameLatest
+
   const el = useRef<HTMLDivElement | null>(null)
   const map = useRef<L.Map | null>(null)
+  const basinLayers = useRef<L.Polygon[]>([])
+  const townLayers = useRef<L.Polygon[]>([])
+  const labels = useRef<{ marker: L.Marker; area: number; at: L.LatLng }[]>([])
 
-  const cleanups = useRef<(() => void)[]>([])
+  // Basins: every one drawn. Colour arrives later, from the forecast.
   useEffect(() => {
     if (!el.current || map.current) return
-    const m = L.map(el.current, { zoomControl: false, attributionControl: true, scrollWheelZoom: false })
+    const m = L.map(el.current, { zoomControl: false, attributionControl: true, scrollWheelZoom: false, preferCanvas: true })
     L.control.zoom({ position: 'topright' }).addTo(m)
-    m.setView([26.6, 31.2], 5)
-    // Label-free basemap: coastlines, borders and landform shading only, no place names in any
-    // language. OSM's raster tiles render some Arabic names with missing glyphs, and Carto's
-    // dark basemap watermarks every tile without an API key (both verified 23 Dec 2026). With
-    // no provider labels, our five town names are the only text on the map and nothing can be
-    // mis-rendered. Esri's base is keyless; checked 200 JPEG at z5 and z6.
-    L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}', {
-      maxZoom: 8, attribution: '© Esri, HERE, Garmin, OpenStreetMap contributors', className: 'base',
+    m.fitBounds([[21.9, 24.6], [32.4, 36.4]])
+    // A base with no text on it. Every country name a reader sees is one we drew ourselves, so the
+    // map cannot print a name the site does not stand behind. Esri's canvas bases bake their labels
+    // into the tiles - World_Dark_Gray_Base prints ISRAEL over this exact view - and a tile is
+    // pixels, not a layer, so there is nothing to override. World_Imagery carries no place names at
+    // all; the CSS darkens it so it sits under the overlays instead of competing with them.
+    L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+      maxZoom: 8, attribution: '© Esri, Maxar, Earthstar Geographics', className: 'base',
     }).addTo(m)
-    // No time dimension in the path: GIBS rejects a date here (HTTP 400) and serves the
-    // most recent frame from `default/`. Checked 23 Dec 2026: default/ returns a PNG whose
-    // only opaque pixels are rain, so the layer never paints a false dry/false wet.
     L.tileLayer(
       'https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/IMERG_Precipitation_Rate_30min/default/GoogleMapsCompatible_Level6/{z}/{y}/{x}.png',
       { maxZoom: 6, opacity: 0.85, attribution: 'NASA GIBS / GPM IMERG', className: 'imerg' },
     ).addTo(m)
-    // Labels: a short leader line out to a stacked label column, so the association is drawn
-    // rather than assumed. Fixed pixel offsets cannot work here: at this zoom Safaga, Hurghada
-    // and Quseir are a few pixels apart and any offset just moves the collision.
-    const LAB: Record<string, [number, number]> = {
-      'Safaga': [0.55, 3.1], 'Hurghada': [-0.25, 3.6], 'Quseir': [-1.15, 2.9],
-      'Ras Gharib': [0.75, -1.1], 'Marsa Matruh': [0.85, -1.5],
+
+
+    const polys: L.Polygon[] = []
+    for (const b of BASINS) {
+      const rings = b.rings.map((r) => r.map(([x, y]) => [y, x] as [number, number]))
+      const p = L.polygon(rings, {
+        color: '#55707A',
+        weight: 0.6,
+        opacity: 0.55,
+        fillColor: '#63B3D0',
+        fillOpacity: 0.05,
+        interactive: true,
+      }).addTo(m)
+      p.on('click', () => { location.hash = `b=${b.id}` })
+      polys.push(p)
     }
-    // At 344 CSS px (his phone) the fixed lon/lat offsets put a label outside the frame and the
-    // name clipped mid-word, which reads as a rendering fault. So the offsets are only the
-    // starting point: on every move, zoom and resize each label is clamped inside the map's own
-    // width and its leader line is redrawn to wherever it ended up.
-    const placed: { base: [number, number]; town: [number, number]; marker: L.Marker; line: L.Polyline }[] = []
+    basinLayers.current = polys
+
+    // A name goes on its basin: no dot, no leader line. Every named basin gets one; the declutter
+    // below decides how many can be read at the current zoom, biggest basin first.
+    for (const c of CENTRES) {
+      const n = NAMES.get(c.id)
+      if (!n) continue
+      const label = lang === 'ar' ? n.ar : n.name
+      const marker = L.marker([c.lat, c.lon], {
+        icon: L.divIcon({ className: 'basinlabel', html: `<span>${label}</span>`, iconSize: [0, 0] }),
+        interactive: false,
+      }).addTo(m)
+      labels.current.push({ marker, area: c.a, at: L.latLng(c.lat, c.lon) })
+    }
+
+    // The five detailed wadis are level-8 basins, drawn from their own boundary on top of the
+    // level-7 national layer: a name has to sit on the shape it names, not on a coarser polygon
+    // that happens to contain it.
+    const townPolys: L.Polygon[] = []
     for (const [name, town] of Object.entries(TOWNS)) {
       const ring = town.ring.map(([x, y]) => [y, x]) as [number, number][]
-      L.polygon(ring, { color: '#8FD3EA', weight: 1.6, fillColor: '#63B3D0', fillOpacity: 0.18 }).addTo(m)
+      townPolys.push(L.polygon(ring, {
+        color: '#8FD3EA', weight: 1.6, opacity: 1, fillColor: '#63B3D0', fillOpacity: 0.12, interactive: false,
+      }).addTo(m))
       const c = ring.reduce((a, p) => [a[0] + p[0] / ring.length, a[1] + p[1] / ring.length], [0, 0]) as [number, number]
-      const o = LAB[name] ?? [0.4, 0.6]
-      const lab: [number, number] = [c[0] + o[0], c[1] + o[1]]
-      const line = L.polyline([c, lab], { color: '#6b6659', weight: 1, opacity: 0.9, interactive: false }).addTo(m)
-      L.marker(c, {
-        icon: L.divIcon({ className: 'townmark', html: '<i></i>', iconSize: [9, 9], iconAnchor: [4.5, 4.5] }),
+      const marker = L.marker(c, {
+        icon: L.divIcon({ className: 'basinlabel', html: `<span>${nameOf(name, lang)}</span>`, iconSize: [0, 0] }),
         interactive: false,
       }).addTo(m)
-      const marker = L.marker(lab, {
-        icon: L.divIcon({ className: 'maplabel', html: `<span>${nameOf(name, lang)}</span>`, iconSize: [1, 1] }),
-        interactive: false,
-      }).addTo(m)
-      placed.push({ base: lab, town: c, marker, line })
+      labels.current.push({ marker, area: town.area_km2, at: L.latLng(c) })
     }
-    // Declutter once per zoom level, deterministically, and never on pan: a label belongs to its
-    // town, so it must travel with the map instead of being repositioned under the reader's hand.
-    // Candidate offsets are tried in a fixed order, so the same view always gives the same layout,
-    // and every placement is tested against the boxes already placed — a measurable test, not an eye.
+    townLayers.current = townPolys
+
+    // The map's own names last, so they paint above the basin labels: the basemap carries no text,
+    // and a country name that a basin label can cover is a name the reader may not see.
+    for (const g of GEO_LABELS) {
+      L.marker([g.lat, g.lon], {
+        icon: L.divIcon({ className: `geolabel${g.sea ? ' sea' : ''}`, html: `<span>${lang === 'ar' ? g.ar : g.en}</span>`, iconSize: [0, 0] }),
+        interactive: false, keyboard: false,
+      }).addTo(m)
+    }
+
     const declutter = () => {
-      const w = m.getSize().x
-      const h = m.getSize().y
-      if (!w || !h) return
+      const size = m.getSize()
+      if (!size.x) return
       const boxes: { l: number; t: number; r: number; b: number }[] = []
-      const OFFSETS: [number, number][] = [[0, -1], [0, 1], [1, 0], [-1, 0], [1, -1], [-1, -1], [1, 1], [-1, 1]]
-      for (const p of placed) {
-        const node = p.marker.getElement() as HTMLElement | null
+      // A name belongs on its shape, so a nudge is capped at ~25 px: enough to clear a neighbour
+      // along that coast at the default zoom, never enough to land on a different basin.
+      const cap = m.getZoom() <= 5 ? 8 : m.getZoom() === 6 ? 14 : 40
+      let placedCount = 0
+      const NUDGE: [number, number][] = [[0, 0], [0, -11], [0, 11], [-18, -6], [18, -6], [-18, 6], [18, 6], [0, -22], [0, 22], [-28, 0], [28, 0]]
+      for (const l of [...labels.current].sort((a, b) => b.area - a.area)) {
+        const node = l.marker.getElement() as HTMLElement | null
         const inner = node?.firstElementChild as HTMLElement | null
-        const bw = (inner?.getBoundingClientRect().width || 64) + 4
-        const bh = 18
-        const base = m.latLngToContainerPoint(p.base)
-        // A town scrolled out of the frame takes its label with it, rather than leaving a name
-        // pinned to an edge for a place the reader cannot see.
-        const off = base.x < -10 || base.x > w + 10 || base.y < -10 || base.y > h + 10
-        p.marker.setOpacity(off ? 0 : 1)
-        p.line.setStyle({ opacity: off ? 0 : 0.9 })
-        if (off) continue
-        let chosen: [number, number] | null = null
-        for (const step of [0, 16, 30, 46, 64]) {
-          for (const [dx, dy] of (step === 0 ? [[0, 0] as [number, number]] : OFFSETS)) {
-            const cx = Math.min(w - bw / 2 - 4, Math.max(bw / 2 + 4, base.x + dx * step))
-            const cy = Math.min(h - bh, Math.max(bh + 16, base.y + dy * step))
-            const box = { l: cx - bw / 2, r: cx + bw / 2, t: cy - bh, b: cy }
-            const hits = boxes.some((b) => !(box.b <= b.t || b.b <= box.t || box.r <= b.l || b.l >= b.r))
-            if (!hits) { chosen = [cx, cy]; boxes.push(box); break }
-          }
-          if (chosen) break
+        const w = inner?.getBoundingClientRect().width || inner?.scrollWidth || 0
+        // A name only goes on a shape big enough to carry it: at the national view that is the
+        // large basins, and the small ones earn their label as the reader zooms in.
+        const mpp = (156543.03392 * Math.cos((l.at.lat * Math.PI) / 180)) / Math.pow(2, m.getZoom())
+        const across = Math.sqrt(l.area * 1e6) / mpp
+        if (across < 10) { l.marker.setOpacity(0); continue }
+        const base = m.latLngToContainerPoint(l.at)
+        if (!w || base.x < -20 || base.y < -20 || base.x > size.x + 20 || base.y > size.y + 20) {
+          l.marker.setOpacity(0)
+          continue
         }
-        if (!chosen) {
-          const cx = Math.min(w - bw / 2 - 4, Math.max(bw / 2 + 4, base.x))
-          const cy = Math.min(h - bh, Math.max(bh + 16, base.y))
-          chosen = [cx, cy]
-          boxes.push({ l: cx - bw / 2, r: cx + bw / 2, t: cy - bh, b: cy })
+        let placed = false
+        for (const [dx, dy] of NUDGE) {
+          const cx = base.x + dx
+          const cy = base.y + dy
+          const box = { l: cx - w / 2 - 2, r: cx + w / 2 + 2, t: cy - 8, b: cy + 8 }
+          if (boxes.some((b) => !(box.b <= b.t || b.b <= box.t || box.r <= b.l || box.l >= b.r))) continue
+          boxes.push(box)
+          if (placedCount >= cap) continue
+          l.marker.setLatLng(m.containerPointToLatLng([cx, cy]))
+          l.marker.setOpacity(1)
+          placedCount++
+          placed = true
+          break
         }
-        const ll = m.containerPointToLatLng(chosen)
-        p.marker.setLatLng(ll)
-        p.line.setLatLngs([p.town, ll])
+        if (!placed) l.marker.setOpacity(0)
       }
     }
-    m.on('zoomend resize', declutter)
-    const t1 = window.setTimeout(declutter, 60)
-    const t2 = window.setTimeout(declutter, 700)
-    cleanups.current.push(() => { window.clearTimeout(t1); window.clearTimeout(t2) })
+    m.on('zoomend resize moveend', declutter)
+    const timers = [window.setTimeout(declutter, 80), window.setTimeout(declutter, 600)]
     map.current = m
     return () => {
-      for (const fn of cleanups.current) fn()
-      cleanups.current = []
+      timers.forEach((x) => window.clearTimeout(x))
+      labels.current = []
+      basinLayers.current = []
       m.remove()
       map.current = null
     }
   }, [])
 
-  const tt = new Map((travel as { name: string; tc_min: number }[]).map((x) => [x.name, x.tc_min]))
-  const hrs = (m: number) => (m / 60).toFixed(1)
+  // Colour every basin by its own next-24-hour total. The grid is the first source, because it is
+  // one field for the whole country and it is a file the refresh job writes; the live per-basin
+  // batch is the fallback for a build with no grid file. Either source colours the whole map, so a
+  // provider that is refusing live calls does not blank a map whose field is sitting on disk.
   useEffect(() => {
-    let alive = true
-    fetchRainField()
-      .then((f) => { if (alive) setField({ cells: f.cells, sampled: f.sampled, readAt: f.readAt }) })
-      .catch(() => { if (alive) setFieldErr(true) })
-    return () => { alive = false }
-  }, [])
+    const polys = basinLayers.current
+    if (!polys.length || (basins.s !== 'ok' && !grid)) return
+    BASINS.forEach((b, i) => {
+      const gv = grid ? gridValueAt(grid.v, CENTRES[i].lat, CENTRES[i].lon) : null
+      const mm = gv ?? basins.rows?.[i]?.next ?? null
+      if (mm === null) return
+      polys[i].setStyle({
+        fillColor: fillFor(mm),
+        fillOpacity: mm >= 0.5 ? 0.55 : 0.06,
+        color: '#5E7A85',
+      })
+    })
+  }, [basins.s, grid])
 
+  // The five detailed basins take their colour from their own 30-point series, the same number
+  // their row in the table shows.
   useEffect(() => {
-    const m = map.current
-    if (!m) return
-    if (fieldLayer.current) { fieldLayer.current.remove(); fieldLayer.current = null }
-    if (!field || !field.cells.length) return
-    const g = L.layerGroup()
-    const colour = (mm: number) => (mm >= 15 ? '#E2725B' : mm >= 5 ? '#C98A34' : '#63B3D0')
-    for (const c of field.cells) {
-      L.circleMarker([c.lat, c.lon], {
-        radius: 9, color: colour(c.mm), weight: 0, fillColor: colour(c.mm),
-        fillOpacity: 0.28 + Math.min(0.5, c.mm / 40), interactive: false,
-      }).addTo(g)
-    }
-    g.addTo(m)
-    fieldLayer.current = g
-  }, [field])
+    if (rain.s !== 'ok' || !rain.series) return
+    const names = Object.keys(TOWNS)
+    townLayers.current.forEach((p, i) => {
+      const row = rain.series!.find((r) => r.town === names[i])
+      if (!row) return
+      p.setStyle({ fillColor: fillFor(row.mean), fillOpacity: row.mean >= 0.5 ? 0.6 : 0.12 })
+    })
+  }, [rain.s])
 
   const rows = (rain.series ?? []).slice().sort((a, b) => b.mean - a.mean)
   const worst = rows.length ? rows[0].mean : 0
-  const allDry = rows.length > 0 && worst < 0.5
-  // Two numbers, two windows: a 48-hour mean printed twice would claim a window it did not measure.
   const pastMax = rows.length ? Math.max(...rows.map((r) => r.past)) : 0
   const nextMax = rows.length ? Math.max(...rows.map((r) => r.next)) : 0
-  const dryLine = t.dry.replace('{p}', pastMax.toFixed(2)).replace('{n}', nextMax.toFixed(2))
+  const basinPast = pastMax.toFixed(2)
+  const basinNext = nextMax.toFixed(2)
+
+  // The national line: how many basins are above half a millimetre, and the highest. It reads the
+  // same field the map colours by, and says so plainly when neither the grid nor the live batch
+  // answered - a failed read is not a dry country.
+  const basinMm = BASINS.map((b, i) => {
+    const gv = grid ? gridValueAt(grid.v, CENTRES[i].lat, CENTRES[i].lon) : null
+    return gv ?? basins.rows?.[i]?.next ?? null
+  })
+  const haveBasin = basinMm.filter((v): v is number => v !== null)
+  const basinMax = haveBasin.length ? Math.max(...haveBasin) : 0
+  const basinWet = haveBasin.filter((v) => v >= 0.5).length
+  const fcLine = !haveBasin.length
+    ? t.fcUnavailable
+    : (basinWet ? t.fcWet : t.fcDry).replace('{k}', String(basinWet)).replace('{n}', String(CENTRES.length)).replace('{p}', basinMax.toFixed(1))
+
+  // One row per governorate, in the order the file lists them. A governorate the reading does not
+  // cover keeps its row and prints a dash: a name missing from a list of 27 looks like a mistake.
+  type GovLine = { g: Gov; mm: number | null; win: 'next' | 'now' | null; temp?: number; hum?: number; wind?: number }
+  const govLines: GovLine[] = GOVERNORATES.map((g, i) => {
+    const r = govs.rows?.[i]
+    if (!r) return { g, mm: null, win: null }
+    const gv = grid ? gridValueAt(grid.v, g.lat, g.lon) : null
+    const mm = gv ?? (r.rain ? r.rain.next : r.precip)
+    return { g, mm, win: r.rain ? 'next' : 'now', temp: r.temp, hum: r.hum, wind: r.wind }
+  })
+  const govSorted = govLines.slice().sort((a, b) => ((b.mm ?? -1) - (a.mm ?? -1))
+    || (lang === 'ar' ? a.g.ar.localeCompare(b.g.ar, 'ar') : a.g.en.localeCompare(b.g.en)))
+
+  const tt = new Map((travel as { name: string; tc_min: number }[]).map((x) => [x.name, x.tc_min]))
+  const hrs = (m: number) => (m / 60).toFixed(1)
 
   return (
     <section className="monitor">
-      {rain.s === 'ok' && !allDry && (
-        <div className="strip">
-          <span className="strip-k">{t.colRain}:</span>
-          <span>{rows[0].town} · {rows[0].mean.toFixed(2)} mm · {t[levelOf(rows[0].mean)]}</span>
-        </div>
-      )}
       <div className="mon-head">
         <h2>{t.title}</h2>
         <p className="mon-sub">{t.sub}</p>
       </div>
-      <p className="mon-what">{t.what}</p>
+
+      {/* The national line comes before anything else on the page: where it is raining, and how
+          much, is the question this site exists to answer. */}
+
       <div className="mon-grid">
         <div className="mapwrap">
           <div ref={el} className="map" />
         </div>
-        {/* Outside the Leaflet container, in normal flow: the attribution keeps its own corner and
-            nothing can be laid over the ramp. At 344 the bottom overlay wrapped to more lines than
-            the strip had room for, and the ramp ended up under the attribution. */}
         <div className="maplegend">
           <div className="mk-ramp" aria-hidden="true"><i /><i /><i /><i /><i /></div>
-          <p className="mk-obs">{t.keyObs}</p>
-          <p className="mk-town"><i aria-hidden="true" />{t.keyTown}</p>
-          <p className="mk-cover">{t.keyCover}</p>
-          {field && (
-            <p className="map-cap">
-              {t.field}{' '}
-              {field.cells.length === 0
-                ? t.fieldNone.replace('{n}', String(field.sampled))
-                : <>{t.fieldSome.replace('{n}', String(field.sampled))} <b dir="ltr">{field.cells.length}</b></>}{' '}
-              <span dir="ltr">·</span> {stamp(field.readAt, lang)}
-            </p>
+          <p className="mk-obs">{t.keyObs.replace('{frame}', frameLabel)}</p>
+          <p className="mk-cover">{t.keyBasin}</p>
+          <p className="map-cap">{fcLine}{' '}<span dir="ltr">·</span> {t.basinsAll.replace('{n}', String(BASINS.length)).replace('{k}', String(NAMED_DRAWN))}</p>
+          {grid?.stale && (
+            <p className="map-cap stale">{t.gridCached.replace('{t}', stamp(grid.v.readAt, lang)).replace('{d}', agoWords(grid.ageMs, lang))}</p>
           )}
         </div>
         <div className="rank">
-          {rain.s === 'ok' && allDry && <p className="dry-line">{dryLine}</p>}
-          {rain.s === 'loading' && <p className="state">{t.loading}</p>}
-          {rain.s === 'err' && (
-            <div>
-              <p className="state">{t.err}</p>
-              <button className="lang" onClick={rain.retry}>{t.retry}</button>
-            </div>
+          <h3 className="rank-h">{t.govTitle.replace('{n}', String(GOVERNORATES.length))}</h3>
+          <p className="rank-sub">{t.govSub}</p>
+          {govs.s === 'loading' && <p className="state">{t.govLoading}</p>}
+          {govs.s === 'err' && <p className="state">{t.govErr}</p>}
+          {govs.s === 'ok' && (
+            <ul className="govlist">
+              {govSorted.map((r) => (
+                <li key={r.g.id} className={r.mm !== null && r.mm > 0 ? 'wet' : ''}>
+                  <span className="gname">{lang === 'ar' ? r.g.ar : r.g.en}</span>
+                  <span className="grain" dir="ltr">{r.mm === null || r.win === null
+                    ? '—'
+                    : <>{r.mm.toFixed(1)}<small> mm · {r.win === 'next' ? t.win24 : t.winNow}</small></>}</span>
+                  <span className="grest" dir="ltr">{r.temp === undefined || r.hum === undefined || r.wind === undefined
+                    ? '—'
+                    : `${r.temp.toFixed(1)}° · ${Math.round(r.hum)}% · ${Math.round(r.wind)} km/h`}</span>
+                </li>
+              ))}
+            </ul>
           )}
-          {rain.s === 'ok' && (
-            <>
-              <table className="tbl">
-                <thead><tr><th>{t.colTown}</th><th>{t.colRain}</th><th>{t.colLevel}</th><th>{t.colTravel}</th></tr></thead>
-                <tbody>
-                  {rows.map((r) => (
-                    <tr key={r.town}>
-                      <td className="town"><a href={`#basin=${encodeURIComponent(r.town)}`} className="town-link">{nameOf(r.town, lang)}</a></td>
-                      <td className="num"><span className="val" dir="ltr">{r.mean.toFixed(2)}<small> mm</small></span><span className="pts">{r.points} {t.ptsShort}</span></td>
-                      <td><span className={`lvl lvl-${levelOf(r.mean)}`}>{t[levelOf(r.mean)]}</span></td>
-                      <td className="num trav">{tt.get(r.town) !== undefined
-                        ? <><span dir="ltr">{hrs((tt.get(r.town) as number) * 0.6)}–{hrs((tt.get(r.town) as number) * 1.4)}</span><small> h</small></>
-                        : '—'}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-              <p className="mon-src">
-                {t.age}: {stamp(rain.readAt!, lang)} · {rain.cached ? `${t.ago} <30 ${t.min}` : `${t.ago} 0 ${t.min}`} · {rows.reduce((a, r) => a + r.points, 0)} {t.points} {lang === 'ar' ? 'على خمسة أحواض' : 'across five catchments'}
-              </p>
-            </>
-          )}
+          <p className="mon-src">{t.age}: {govs.readAt ? stamp(govs.readAt, lang) : '—'}{govs.modelTime ? ` · ${t.modelAt}: ${stamp(govs.modelTime, lang)}` : ''}{govs.stale ? ` · ${t.cachedMark}` : ''} · {GOVERNORATES.length} {lang === 'ar' ? 'محافظة' : 'governorates'}</p>
         </div>
       </div>
-      {/* The reasoning lives on the method page. A stranger reading a number needs the number,
-          the badge and the time it was taken; everything that defends the number belongs there. */}
-      <p className="mon-more"><a href="#page=method">{lang === 'ar' ? 'الطريقة والحدود' : 'Method and limits'}</a></p>
+
+      <div className="wadi-block">
+        <h3 className="rank-h">{t.wadiTitle}</h3>
+        <p className="rank-sub">{t.wadiSub}</p>
+        {rain.s === 'ok' && worst < 0.5 && (
+          <p className="dry-line"><span dir="ltr">{basinPast}</span> mm · {t.pastWin} · <span dir="ltr">{basinNext}</span> mm · {t.nextWin}</p>
+        )}
+        {rain.s === 'loading' && <p className="state">{t.loading}</p>}
+        {rain.s === 'err' && (
+          <div>
+            <p className="state">{t.err}</p>
+            <button className="lang" onClick={rain.retry}>{t.retry}</button>
+          </div>
+        )}
+        {rain.s === 'ok' && (
+          <>
+            <table className="tbl">
+              <thead><tr><th>{t.colTown}</th><th>{t.colRain}</th><th>{t.colLevel}</th><th>{t.colTravel}<small className="thsub">{t.travelPm}</small></th></tr></thead>
+              <tbody>
+                {rows.map((r) => (
+                  <tr key={r.town}>
+                    <td className="town"><a href={`#basin=${encodeURIComponent(r.town)}`} className="town-link">{nameOf(r.town, lang)}</a></td>
+                    <td className="num"><span className="val" dir="ltr">{r.mean.toFixed(2)}<small> mm</small></span><span className="pts">{r.points} {t.ptsShort}</span></td>
+                    <td><span className={`lvl lvl-${levelOf(r.mean)}`}>{t[levelOf(r.mean)]}</span></td>
+                    <td className="num trav">{tt.get(r.town) !== undefined
+                      ? <><span dir="ltr">{hrs((tt.get(r.town) as number) * 0.6)}–{hrs((tt.get(r.town) as number) * 1.4)}</span><small> h</small></>
+                      : '—'}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            <p className="mon-src">
+              {t.age}: {stamp(rain.readAt!, lang)} · {agoWords(Date.now() - Date.parse(rain.readAt!), lang)} · {rows.reduce((a, r) => a + r.points, 0)} {t.points} {lang === 'ar' ? 'على خمسة أحواض' : 'across five catchments'}
+            </p>
+          </>
+        )}
+      </div>
+
+      <p className="mon-more"><a href="#page=method">{t.method}</a></p>
     </section>
   )
 }
