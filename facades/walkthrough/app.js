@@ -99,8 +99,8 @@ function updateProgress() {
 /* ---------- material library ---------- */
 // every surface gets a real CC0 scan: colour + normal + packed AO/rough/metal
 const MATSPEC = {
-  plaster: { col: 'grey_plaster_col.webp', nrm: 'grey_plaster_nrm.webp', orm: 'grey_plaster_orm.webp', tile: 2.2, tint: 0xf3ece1, rough: 1.0 },
-  plasterCool: { col: 'grey_plaster_col.webp', nrm: 'grey_plaster_nrm.webp', orm: 'grey_plaster_orm.webp', tile: 2.2, tint: 0xe8e6e1, rough: 1.0 },
+  plaster: { col: 'grey_plaster_col.webp', nrm: 'grey_plaster_nrm.webp', orm: 'grey_plaster_orm.webp', tile: 3.0, tint: 0xf6f1e8, rough: 1.0 },
+  plasterCool: { col: 'grey_plaster_col.webp', nrm: 'grey_plaster_nrm.webp', orm: 'grey_plaster_orm.webp', tile: 3.0, tint: 0xeeebe6, rough: 1.0 },
   stucco: { col: 'white_stucco_col.webp', nrm: 'white_stucco_nrm.webp', orm: 'white_stucco_orm.webp', tile: 2.6, tint: 0xefe8dc, rough: 1.0 },
   stone: { col: 'marble_tiles_col.webp', nrm: 'marble_tiles_nrm.webp', orm: 'marble_tiles_orm.webp', tile: 1.6, tint: 0xf6f1e8, rough: 1.0 },
   travertine: { col: 'marble_tiles_col.webp', nrm: 'marble_tiles_nrm.webp', orm: 'marble_tiles_orm.webp', tile: 2.4, tint: 0xe6d8c2, rough: 1.05 },
@@ -133,7 +133,7 @@ function buildMaterial(name, spec) {
     metalness: 1.0,
     envMapIntensity: 0.9,
   });
-  mat.normalScale = new THREE.Vector2(1.0, 1.0);
+  mat.normalScale = new THREE.Vector2(name === 'plaster' || name === 'plasterCool' ? 0.35 : 0.85, name === 'plaster' || name === 'plasterCool' ? 0.35 : 0.85);
   TILES[name] = spec.tile;
   return mat;
 }
@@ -2632,6 +2632,7 @@ function loop(now) {
   } else {
     P.y = P.lvl ? A.f1 : 0;
     if (Q.get('mode') === 'walk') {
+      setDollhouse(null);
       MODE.state = 'walk';
       document.body.classList.add('walking');
       document.body.classList.remove('overview');
