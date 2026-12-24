@@ -108,7 +108,7 @@ const MATSPEC = {
   walnut: { col: 'walnut_veneer_col.webp', nrm: 'walnut_veneer_nrm.webp', orm: 'walnut_veneer_orm.webp', tile: 1.1, tint: 0x9a7252, rough: 1.0 },
   linen: { col: 'rough_linen_col.webp', nrm: 'rough_linen_nrm.webp', orm: 'rough_linen_orm.webp', tile: 0.7, tint: 0xd9cdba, rough: 1.0 },
   velvet: { col: 'velour_velvet_col.webp', nrm: 'velour_velvet_nrm.webp', orm: 'velour_velvet_orm.webp', tile: 0.55, tint: 0x2f4a44, rough: 1.0 },
-  rug: { col: 'quatrefoil_jacquard_fabric_col.webp', nrm: 'quatrefoil_jacquard_fabric_nrm.webp', orm: 'quatrefoil_jacquard_fabric_orm.webp', tile: 1.4, tint: 0xe8ddc8, rough: 1.0 },
+  rug: { col: 'rough_linen_col.webp', nrm: 'rough_linen_nrm.webp', orm: 'rough_linen_orm.webp', tile: 1.1, tint: 0xded2bd, rough: 1.0 },
   concrete: { col: 'concrete_col.webp', nrm: 'concrete_nrm.webp', orm: 'concrete_orm.webp', tile: 2.2, tint: 0xcfc8bd, rough: 1.0 },
   granite: { col: 'granite_tile_col.webp', nrm: 'granite_tile_nrm.webp', orm: 'granite_tile_orm.webp', tile: 1.2, tint: 0x8e8b86, rough: 1.0 },
   leather: { col: 'brown_leather_col.webp', nrm: 'brown_leather_nrm.webp', orm: 'brown_leather_orm.webp', tile: 0.8, tint: 0x8a6440, rough: 1.0 },
@@ -604,8 +604,8 @@ function leafTexture() {
 const LEAF_TEX = leafTexture();
 M.leafCard = new THREE.MeshStandardMaterial({
   map: LEAF_TEX,
-  transparent: true,
-  alphaTest: 0.45,
+  transparent: false,
+  alphaTest: 0.5,
   side: THREE.DoubleSide,
   roughness: 0.7,
   metalness: 0.0,
@@ -1261,7 +1261,7 @@ function slabWithHole(x0, z0, x1, z1, y, holes, mat, tile) {
   return m;
 }
 
-const STAIR_HOLE = [8.05, -8.85, 9.55, -5.45];
+const STAIR_HOLE = [11.52, -5.98, 13.16, -3.84];
 slabWithHole(0, 0, A.W, AF, A.f1 - 0.22, [STAIR_HOLE], M.plaster, 2.2);
 
 /* ---- soffit of the loggia (a coffered ceiling outside the door) ---- */
@@ -1282,17 +1282,15 @@ function iwall(x1, z1, x2, z2, h, openings, mat) {
 // study / hall divider
 addWall(4.45, -A.loggia, 4.45, -6.0, IW, A.f1, [{ u0: 1.25, u1: 2.15, v0: 0, v1: 2.25 }], M.plaster, A.f0, { lvl: 0 });
 // hall / stair-strip divider
-addWall(9.90, -A.loggia, 9.90, -6.0, IW, A.f1, [{ u0: 1.6, u1: 3.1, v0: 0, v1: 2.6 }], M.plaster, A.f0, { lvl: 0 });
+addWall(9.90, -A.loggia, 9.90, -6.0, IW, A.f1, [{ u0: 0.35, u1: 1.45, v0: 0, v1: 2.45 }], M.plaster, A.f0, { lvl: 0 });
 // front band / back band divider
 addWall(0.0, -6.0, A.W, -6.0, IW, A.f1, [
   { u0: 0.55, u1: 4.0, v0: 0, v1: 2.9 },   // study -> living
   { u0: 4.85, u1: 7.4, v0: 0, v1: 3.0 },   // hall -> living wide opening
-  { u0: 9.7, u1: 12.6, v0: 0, v1: 2.6 },   // hall -> kitchen
+  { u0: 9.9, u1: 12.7, v0: 0, v1: 2.6 },   // hall -> kitchen
 ], M.plaster, A.f0, { lvl: 0 });
-// living / kitchen divider, wide opening under the stair
+// living / kitchen divider
 addWall(7.60, -6.0, 7.60, AF, IW, A.f1, [{ u0: 0.0, u1: 2.45, v0: 0, v1: 3.0 }], M.plaster, A.f0, { lvl: 0 });
-// kitchen wall beside the stair
-addWall(9.40, -5.55, 9.40, AF, IW, A.f1, [{ u0: 2.4, u1: 3.4, v0: 0, v1: 2.35 }], M.plaster, A.f0, { lvl: 0 });
 
 /* ---- ceiling detail: cove + downlights on the ground floor ---- */
 function cove(x0, z0, x1, z1, y) {
@@ -1442,94 +1440,81 @@ balcony(1, A.f2);
 balcony(-1, A.f3);
 balcony(1, A.f3);
 /* ============================================================
-   the stair — an L, twelve risers, quarter landing, twelve more
+   the stair has its own room, east of the hall:
+   entry landing, nine treads up, quarter landing, nine back
    ============================================================ */
 
-const RISER = A.f1 / 24;
-const TREAD = 0.26;
-const SA = { x0: 5.20, zA0: -4.30, zA1: -5.40, zB0: -5.40, xB1: 9.16, width: 1.10 };
-const LAND = { x0: 8.06, x1: 9.30, z0: -4.30, z1: -5.40, y: 12 * RISER };
+const RISER = A.f1 / 20;
+const TREAD = 0.235;
+const SW = { x0: 9.98, x1: 13.18, z0: -2.38, z1: -5.98 };
+const FA = { x0: 9.98, x1: 11.52, zStart: -3.20, n: 9 };
+const FB = { x0: 11.60, x1: 13.14, zStart: -5.98, n: 9 };
+const LANDY = 10 * RISER;
 
-const STAIRBOX = [];
-
-function stepBox(x, z, w, d, top) {
+function stepBox(x, z, w, d, top, mat) {
   const h = top;
   const g = new THREE.BoxGeometry(w, h, d);
   worldUV(g, 1.4);
-  const m = meshOf(g, M.stone);
+  const m = meshOf(g, mat || M.stone);
   m.position.set(x, h / 2, z);
   scene.add(m);
-  STAIRBOX.push(m);
   return m;
 }
 
-/* flight A: 11 treads running east, 12 risers */
-for (let i = 0; i < 11; i++) {
-  const x = SA.x0 + i * TREAD + TREAD / 2;
-  const top = (i + 1) * RISER;
-  stepBox(x, (SA.zA0 + SA.zA1) / 2, TREAD, SA.zA1 - SA.zA0 < 0 ? SA.zA0 - SA.zA1 : SA.zA1 - SA.zA0, top);
+/* flight A: down the east-west axis, rising north to south */
+for (let i = 0; i < FA.n; i++) {
+  const zc = FA.zStart - i * TREAD - TREAD / 2;
+  stepBox((FA.x0 + FA.x1) / 2, zc, FA.x1 - FA.x0, TREAD, (i + 1) * RISER);
 }
-/* landing */
-stepBox((LAND.x0 + LAND.x1) / 2, (LAND.z0 + LAND.z1) / 2, LAND.x1 - LAND.x0, LAND.z0 - LAND.z1, LAND.y);
-
-/* flight B: 11 treads running north, from the landing up to the first floor */
-for (let i = 0; i < 11; i++) {
-  const z = LAND.z1 - 0.001 - (i * TREAD + TREAD / 2);
-  const top = LAND.y + (i + 1) * RISER;
-  stepBox((LAND.x0 + SA.xB1) / 2, z, SA.width, TREAD, top);
+/* quarter landing */
+stepBox((SW.x0 + SW.x1) / 2, (FA.zStart - FA.n * TREAD + SW.z1) / 2,
+  SW.x1 - SW.x0, Math.abs(SW.z1 - (FA.zStart - FA.n * TREAD)), LANDY);
+/* flight B: back north, arriving on the first floor */
+for (let i = 0; i < FB.n; i++) {
+  const zc = FB.zStart + i * TREAD + TREAD / 2;
+  stepBox((FB.x0 + FB.x1) / 2, zc, FB.x1 - FB.x0, TREAD, LANDY + (i + 1) * RISER);
 }
 
-/* balustrade: glass panels with a brass handrail */
-function rail(x0, z0, x1, z1, yBase, yTop) {
+/* balustrades */
+function balPanel(x0, z0, x1, z1, yBase, yTop) {
   const len = Math.hypot(x1 - x0, z1 - z0);
-  const g = new THREE.PlaneGeometry(len, yTop - yBase);
-  const m = new THREE.Mesh(g, M.glass);
-  m.position.set((x0 + x1) / 2, (yBase + yTop) / 2, (z0 + z1) / 2);
-  m.rotation.y = -Math.atan2(z1 - z0, x1 - x0);
-  scene.add(m);
-  const r = cyl(0.022, 0.022, len, 10, M.brass, 0.4);
+  const p = new THREE.Mesh(new THREE.PlaneGeometry(len, yTop - yBase), M.glass);
+  p.position.set((x0 + x1) / 2, (yBase + yTop) / 2, (z0 + z1) / 2);
+  p.rotation.y = -Math.atan2(z1 - z0, x1 - x0);
+  scene.add(p);
+  const r = cyl(0.021, 0.021, len, 10, M.brass, 0.4);
   r.rotation.z = Math.PI / 2;
-  const holder = new THREE.Group();
-  holder.position.set((x0 + x1) / 2, yTop, (z0 + z1) / 2);
-  holder.rotation.y = -Math.atan2(z1 - z0, x1 - x0);
-  r.position.y = 0;
-  holder.add(r);
-  scene.add(holder);
-  WALLSEGS.push({ x1: x0, z1: z0, x2: x1, z2: z1, r: 0.04, lvl: 0, y0: yBase, y1: yTop });
+  const hd = new THREE.Group();
+  hd.position.set((x0 + x1) / 2, yTop, (z0 + z1) / 2);
+  hd.rotation.y = -Math.atan2(z1 - z0, x1 - x0);
+  hd.add(r);
+  scene.add(hd);
+  WALLSEGS.push({ x1: x0, z1: z0, x2: x1, z2: z1, r: 0.05, lvl: 0, y0: yBase, y1: yTop });
+}
+for (let i = 0; i < FA.n; i++) {
+  const z = FA.zStart - i * TREAD;
+  balPanel(FA.x0, z, FA.x0, z - TREAD, (i + 1) * RISER, (i + 1) * RISER + 0.95);
+}
+for (let i = 0; i < FB.n; i++) {
+  const z = FB.zStart + i * TREAD;
+  balPanel(FB.x0, z, FB.x0, z + TREAD, LANDY + (i + 1) * RISER, LANDY + (i + 1) * RISER + 0.95);
 }
 
-/* outer edge of flight A, along z = -4.30 */
-for (let i = 0; i < 11; i++) {
-  const x = SA.x0 + i * TREAD;
-  rail(x, SA.zA0, x + TREAD, SA.zA0, (i + 1) * RISER, (i + 1) * RISER + 0.95);
-}
-rail(LAND.x0, LAND.z0, LAND.x1, LAND.z0, LAND.y, LAND.y + 0.95);
-/* outer edge of flight B, along x = 9.16 */
-for (let i = 0; i < 11; i++) {
-  const z = LAND.z1 - i * TREAD;
-  rail(SA.xB1, z, SA.xB1, z - TREAD, LAND.y + (i + 1) * RISER, LAND.y + (i + 1) * RISER + 0.95);
-}
-rail(SA.xB1, LAND.z1, SA.xB1, LAND.z1 - 0.02, LAND.y, LAND.y + 0.95);
-
-/* the stair collider: keep the walker on the treads */
+/* walkable ramps */
 STAIRZONES.push({
-  x0: SA.x0, x1: SA.x0 + 11 * TREAD, z0: SA.zA1, z1: SA.zA0,
-  dir: 'x', y0: 0, y1: 11 * RISER, from: SA.x0, to: SA.x0 + 11 * TREAD, lvl: 0,
+  x0: FA.x0, x1: FA.x1, z0: FA.zStart - FA.n * TREAD, z1: FA.zStart,
+  dir: 'z', from: FA.zStart, to: FA.zStart - FA.n * TREAD, y0: 0, y1: 9 * RISER, lvl: 0,
 });
-STAIRZONES.push({ x0: LAND.x0, x1: LAND.x1, z0: LAND.z1, z1: LAND.z0, flat: LAND.y, lvl: 0 });
 STAIRZONES.push({
-  x0: SA.x0, x1: SA.xB1, z0: LAND.z1 - 11 * TREAD, z1: LAND.z1,
-  dir: 'z', y0: LAND.y, y1: A.f1, from: LAND.z1, to: LAND.z1 - 11 * TREAD, lvl: 0,
+  x0: SW.x0, x1: SW.x1, z0: SW.z1, z1: FA.zStart - FA.n * TREAD, flat: LANDY, lvl: 0,
+});
+STAIRZONES.push({
+  x0: FB.x0, x1: FB.x1, z0: FB.zStart, z1: FB.zStart + FB.n * TREAD,
+  dir: 'z', from: FB.zStart, to: FB.zStart + FB.n * TREAD, y0: LANDY, y1: A.f1, lvl: 0,
 });
 
-/* soffit under the flights so the stair reads as a solid object */
-{
-  const g = new THREE.BoxGeometry(11 * TREAD + 0.1, 0.06, SA.zA0 - SA.zA1);
-  worldUV(g, 1.4);
-  const m = meshOf(g, M.plaster, { noCast: true });
-  m.position.set(SA.x0 + (11 * TREAD) / 2, 0.4, (SA.zA0 + SA.zA1) / 2);
-  scene.add(m);
-}
+/* a pendant over the stairwell so it reads as a room of its own */
+pendant((SW.x0 + SW.x1) / 2, A.f1 - 0.55, (SW.z0 + SW.z1) / 2, 0.34);
 /* ============================================================
    ground floor interior
    ============================================================ */
@@ -1543,13 +1528,6 @@ function place(obj, x, y, z, ry) {
 
 /* ---------- entrance loggia ---------- */
 {
-  // stone bench between the two arches
-  const b = meshOf(new THREE.BoxGeometry(0.55, 0.45, 1.9), M.travertine);
-  b.position.set(A.W / 2, 0.34, -1.9);
-  scene.add(b);
-  const bc = meshOf(roundedBox(0.6, 0.09, 1.95, 0.03), M.linen);
-  bc.position.set(A.W / 2, 0.58, -1.9);
-  scene.add(bc);
   // doormat
   const mat_ = meshOf(new THREE.BoxGeometry(1.9, 0.02, 0.8), M.rug, { noCast: true });
   mat_.position.set(A.W / 2, 0.21, -1.55);
@@ -1571,7 +1549,6 @@ function place(obj, x, y, z, ry) {
   place(t, cx, 0, cz);
   const seats = [
     [-0.62, -0.78, 0], [0.62, -0.78, 0], [-0.62, 0.78, Math.PI], [0.62, 0.78, Math.PI],
-    [-1.32, 0, Math.PI / 2], [1.32, 0, -Math.PI / 2],
   ];
   seats.forEach(([dx, dz, ry]) => {
     place(diningChair(), cx + dx, 0, cz + dz, ry);
@@ -1599,16 +1576,11 @@ function place(obj, x, y, z, ry) {
   const c = console_(1.5, 0.38, 0.8);
   place(c, 4.95, 0, -2.55, Math.PI);
   mirror(4.95, 1.55, -2.40, 0.95, 1.15, 0);
-  artwork(7.2, 1.7, -2.42, 0.8, 1.05, 0, 'line');
   rug(2.6, 3.4, 6.9, -4.3, 0);
   pendant(6.9, A.f1 - 0.1, -4.1, 0.46);
   roomLight(6.9, A.f1 - 1.0, -4.1, 13, 0xffc286, 9);
   roomLight(5.0, 2.2, -2.9, 3.5, 0xffc286, 5);
   plant(4.75, -5.6, 1.25);
-  // slim bench by the stair
-  const b = meshOf(roundedBox(0.42, 0.42, 1.4, 0.03), M.leather);
-  b.position.set(9.55, 0.22, -3.4);
-  scene.add(b);
 }
 
 /* ---------- living room (back left) ---------- */
@@ -1655,7 +1627,7 @@ function place(obj, x, y, z, ry) {
   contact(12.86, -8.9, 0.9, 5.6, 0, 0.4);
   contact(11.15, -8.9, 1.2, 2.7, 0, 0.4);
   // stools
-  [0, 1, 2].forEach((i) => {
+  [0, 1].forEach((i) => {
     const st = new THREE.Group();
     const seat = cyl(0.19, 0.19, 0.07, 18, M.leather, 0.4);
     seat.position.y = 0.66;
@@ -1672,28 +1644,11 @@ function place(obj, x, y, z, ry) {
   pendant(11.15, A.f1 - 0.12, -10.1, 0.34);
   roomLight(11.4, A.f1 - 1.1, -8.9, 14, 0xffc286, 9);
   roomLight(12.6, 1.75, -9.4, 3.0, 0xffe0b8, 3.5);
-  // open shelves with jars on the far wall
-  const sh = meshOf(new THREE.BoxGeometry(0.28, 0.05, 2.2), M.walnut);
-  sh.position.set(12.98, 1.62, -6.9);
-  scene.add(sh);
-  for (let i = 0; i < 6; i++) {
-    const jar = cyl(0.045, 0.05, 0.14 + (i % 3) * 0.05, 10, i % 2 ? M.terracotta : M.glass, 0.3);
-    jar.position.set(12.98, 1.72 + (i % 3) * 0.025, -7.8 + i * 0.36);
-    scene.add(jar);
-  }
-  plant(9.75, -11.3, 1.3);
+  plant(9.75, -11.3, 1.2);
 }
 
-/* ---------- pantry / laundry strip behind the stair ---------- */
-{
-  const w = meshOf(new THREE.BoxGeometry(1.6, 0.86, 0.6), M.walnut);
-  w.position.set(8.55, 0.43, -11.4);
-  scene.add(w);
-  const top = meshOf(new THREE.BoxGeometry(1.66, 0.05, 0.64), M.granite);
-  top.position.set(8.55, 0.88, -11.4);
-  scene.add(top);
-  roomLight(8.55, 3.4, -10.6, 5, 0xffc98a, 6);
-}
+/* ---------- the stair room gets its own light ---------- */
+roomLight(11.6, 3.4, -4.2, 9, 0xffc98a, 6);
 /* ============================================================
    first floor
    ============================================================ */
@@ -1731,9 +1686,10 @@ function w1(x1, z1, x2, z2, openings, h) {
 w1(4.45, -A.loggia, 4.45, -6.0, [{ u0: 1.3, u1: 2.2, v0: 0, v1: 2.2 }]);
 w1(9.90, -A.loggia, 9.90, -6.0, [{ u0: 1.2, u1: 2.1, v0: 0, v1: 2.2 }]);
 addWall(0.0, -6.0, A.W, -6.0, LW, A.f2 - A.f1, [
-  { u0: 1.5, u1: 2.4, v0: 0, v1: 2.2 },   // master door
-  { u0: 7.45, u1: 9.95, v0: 0, v1: 2.45 }, // corridor opening
-  { u0: 10.6, u1: 11.5, v0: 0, v1: 2.2 }, // bathroom door
+  { u0: 1.5, u1: 2.4, v0: 0, v1: 2.2 },    // master door
+  { u0: 7.45, u1: 9.9, v0: 0, v1: 2.45 },  // corridor opening
+  { u0: 9.95, u1: 11.05, v0: 0, v1: 2.45 },// landing -> corridor
+  { u0: 11.7, u1: 12.6, v0: 0, v1: 2.2 },  // bathroom door
 ], M.plaster, F1, { lvl: 1 });
 w1(7.60, -6.0, 7.60, AF, [{ u0: 0.55, u1: 1.45, v0: 0, v1: 2.2 }]);
 w1(9.90, -6.0, 9.90, AF, [{ u0: 0.6, u1: 1.5, v0: 0, v1: 2.2 }]);
@@ -1755,8 +1711,8 @@ w1(9.90, -6.0, 9.90, AF, [{ u0: 0.6, u1: 1.5, v0: 0, v1: 2.2 }]);
     scene.add(hd);
     WALLSEGS.push({ x1: x0, z1: z0, x2: x1, z2: z1, r: 0.05, lvl: 1, y0: F1, y1: F1 + 1.0 });
   };
-  rail1(STAIR_HOLE[0], STAIR_HOLE[1], STAIR_HOLE[0], STAIR_HOLE[3]);
-  rail1(STAIR_HOLE[0], STAIR_HOLE[3], STAIR_HOLE[2] - 0.2, STAIR_HOLE[3]);
+  rail1(STAIR_HOLE[0], STAIR_HOLE[1], STAIR_HOLE[0], STAIR_HOLE[3] + 0.1);
+  rail1(STAIR_HOLE[0], STAIR_HOLE[3], STAIR_HOLE[2], STAIR_HOLE[3]);
 }
 
 /* ---- ceilings: cove detail on the first floor ---- */
@@ -1833,22 +1789,14 @@ skirting(7.7, -6.15, 7.7, -11.8, F1);
   roomLight(7.1, A.f2 - 1.0, cz + 0.3, 9, 0xffc286, 7);
 }
 
-/* ---------- study / family room (front right) ---------- */
+/* ---------- stair landing (front right) ---------- */
 {
-  const desk = console_(1.7, 0.7, 0.75);
-  place(desk, 12.2, F1, -3.2, -Math.PI / 2);
-  place(diningChair(M.walnut), 11.35, F1, -3.2, Math.PI / 2);
-  rug(2.6, 2.6, 11.4, -4.9, F1);
-  const a = armchair(M.leather);
-  place(a, 10.7, F1, -5.2, -Math.PI * 0.75);
-  contact(10.7, -5.2, 1.3, 1.3, F1, 0.45);
-  const sh = meshOf(new THREE.BoxGeometry(0.3, 1.9, 1.5), M.walnut);
-  sh.position.set(10.05, F1 + 0.95, -2.95);
-  scene.add(sh);
-  artwork(12.9, F1 + 1.6, -5.0, 0.9, 1.1, -Math.PI / 2, 'wash');
-  roomLight(11.6, A.f2 - 1.0, -4.0, 10, 0xffc286, 7);
-  pendant(11.6, A.f2 - 0.15, -4.4, 0.34);
-  plant(13.0, -2.7, 1.2, F1);
+  const c = console_(1.1, 0.36, 0.78);
+  place(c, 10.25, F1, -2.55, Math.PI);
+  mirror(10.25, F1 + 1.5, -2.42, 0.8, 1.0, 0);
+  artwork(13.1, F1 + 1.6, -5.4, 0.8, 1.0, -Math.PI / 2, 'wash');
+  pendant(10.6, A.f2 - 0.3, -4.6, 0.3);
+  roomLight(11.9, A.f2 - 1.1, -4.6, 12, 0xffc286, 7);
 }
 
 /* ---------- bathroom (back right) ---------- */
@@ -2224,7 +2172,7 @@ function tree(x, z, h, spread) {
     br.rotation.set(Math.cos(a) * 0.4, 0, Math.sin(a) * 0.4);
     g.add(br);
   }
-  const n = 90;
+  const n = 58;
   for (let i = 0; i < n; i++) {
     const card = new THREE.Mesh(new THREE.PlaneGeometry(0.9 * spread, 0.9 * spread), M.leafCard);
     const a = Math.random() * Math.PI * 2;
@@ -2296,6 +2244,108 @@ planter(9.4, 0.9, 1.6);
 planter(28.4, 0.9, 2.0);
 planter(38.2, 0.9, 2.0);
 /* ============================================================
+   performance: merge the static scene into one mesh per material
+   and keep only a few real lights (emissive fixtures still glow)
+   ============================================================ */
+
+function mergeStatics() {
+  scene.updateMatrixWorld(true);
+  const buckets = new Map();
+  const originals = [];
+
+  scene.traverse((o) => {
+    if (!o.isMesh || o.isInstancedMesh) return;
+    const m = o.material;
+    if (!m || Array.isArray(m)) return;
+    if (m.transparent || m.isShaderMaterial) return;
+    if (o.userData.noMerge) return;
+    const geo = o.geometry;
+    if (!geo || !geo.attributes || !geo.attributes.position) return;
+    originals.push(o);
+    if (!buckets.has(m)) buckets.set(m, []);
+    buckets.get(m).push(o);
+  });
+
+  const merged = [];
+  const used = new Set();
+  buckets.forEach((list, mat) => {
+    if (list.length < 2) return;
+    let total = 0;
+    const parts = [];
+    for (let i = 0; i < list.length; i++) {
+      const o = list[i];
+      let g;
+      try {
+        g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
+      } catch (e) {
+        continue;
+      }
+      g.applyMatrix4(o.matrixWorld);
+      const p = g.attributes.position;
+      if (!p) continue;
+      if (!g.attributes.normal) g.computeVertexNormals();
+      if (!g.attributes.uv) {
+        const uv = new Float32Array(p.count * 2);
+        g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+      }
+      if (!g.attributes.uv1) g.setAttribute('uv1', g.attributes.uv.clone());
+      parts.push(g);
+      total += p.count;
+    }
+    if (parts.length < 2) return;
+    const pos = new Float32Array(total * 3);
+    const nor = new Float32Array(total * 3);
+    const uv = new Float32Array(total * 2);
+    const uv1 = new Float32Array(total * 2);
+    let off = 0;
+    for (let i = 0; i < parts.length; i++) {
+      const g = parts[i];
+      const n = g.attributes.position.count;
+      pos.set(g.attributes.position.array.subarray(0, n * 3), off * 3);
+      nor.set(g.attributes.normal.array.subarray(0, n * 3), off * 3);
+      uv.set(g.attributes.uv.array.subarray(0, n * 2), off * 2);
+      uv1.set(g.attributes.uv1.array.subarray(0, n * 2), off * 2);
+      off += n;
+      g.dispose();
+    }
+    const out = new THREE.BufferGeometry();
+    out.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    out.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+    out.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+    out.setAttribute('uv1', new THREE.BufferAttribute(uv1, 2));
+    out.computeBoundingSphere();
+    const mesh = new THREE.Mesh(out, mat);
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    merged.push(mesh);
+    list.forEach((o) => used.add(o));
+  });
+
+  used.forEach((o) => {
+    if (o.parent) o.parent.remove(o);
+  });
+  merged.forEach((m) => scene.add(m));
+  return { meshes: originals.length, mergedInto: merged.length };
+}
+
+/* keep only the strongest few real lights: every extra one costs a full
+   lighting pass per pixel, which is what made the phone crawl */
+function trimLights(max) {
+  interiorLights.sort((a, b) => b.intensity - a.intensity);
+  for (let i = max; i < interiorLights.length; i++) {
+    const l = interiorLights[i];
+    if (l.parent) l.parent.remove(l);
+    l.dispose();
+  }
+  interiorLights.length = Math.min(interiorLights.length, max);
+  return interiorLights.length;
+}
+
+/* run once, after every builder has added its geometry */
+const MERGE_STATS = mergeStatics();
+const LIGHT_COUNT = trimLights(4);
+window.__perf = { merged: MERGE_STATS, lights: LIGHT_COUNT };
+/* ============================================================
    walking: joystick + drag to look, solid walls, two floors
    ============================================================ */
 
@@ -2308,7 +2358,7 @@ const P = {
   lvl: 0,
   eye: 1.66,
   bob: 0,
-  speed: 2.35,
+  speed: 2.05,
 };
 
 /* ---------- height above the two floors ---------- */
@@ -2390,6 +2440,8 @@ let lookId = null, lookX = 0, lookY = 0;
 const H = () => window.innerHeight;
 const Wd = () => window.innerWidth;
 
+const R_STICK = 78;
+
 function showStick(x, y) {
   stick.style.display = 'block';
   stick.style.left = x + 'px';
@@ -2420,9 +2472,9 @@ cvs.style.touchAction = 'none';
 
 cvs.addEventListener('pointerdown', (e) => {
   if (e.pointerType === 'mouse' && e.button !== 0) return;
-  const left = e.clientX < Wd() * 0.46;
-  const low = e.clientY > H() * 0.42;
-  if (left && low && stickId === null) {
+  const low = e.clientY > H() * 0.46;
+  if (low && MODE.state === 'overview') enterWalk();
+  if (low && stickId === null) {
     stickId = e.pointerId;
     showStick(e.clientX, e.clientY);
     moveStick(e.clientX, e.clientY);
@@ -2604,7 +2656,7 @@ function loop(now) {
         ta.style.display = 'none';
         ta.textContent = d;
         document.body.appendChild(ta);
-        document.title = 'READY';
+        document.title = 'READY calls=' + renderer.info.render.calls + ' tris=' + renderer.info.render.triangles + ' m0=' + window.__perf.merged.meshes + ' m1=' + window.__perf.merged.mergedInto + ' L=' + window.__perf.lights;
       } catch (e) { document.title = 'GRABFAIL'; }
     }
   }
@@ -2612,7 +2664,7 @@ function loop(now) {
   // keep producing frames: headless capture needs a live canvas
   if (readyFrames === 2) {
     renderer.shadowMap.autoUpdate = false;
-    document.title = 'READY';
+    document.title = 'READY calls=' + renderer.info.render.calls + ' tris=' + renderer.info.render.triangles + ' m0=' + window.__perf.merged.meshes + ' m1=' + window.__perf.merged.mergedInto + ' L=' + window.__perf.lights;
     const v = $('#veil');
     if (v) v.classList.add('off');
   }
@@ -2686,6 +2738,17 @@ const ROOMS = [
 const roomBar = $('#rooms');
 const labelLayer = $('#labels');
 
+function enterWalk() {
+  if (MODE.state === 'overview') goRoom(ROOMS[0]);
+}
+window.enterWalk = enterWalk;
+
+const btnStart = document.createElement('button');
+btnStart.textContent = 'ابدأ الجولة';
+btnStart.style.cssText = 'background:#d9b675;color:#14100a;border-color:#d9b675;font-weight:700';
+btnStart.addEventListener('click', enterWalk);
+roomBar.appendChild(btnStart);
+
 // floor switch first, then the rooms of that floor
 const floorBar = document.createElement('div');
 floorBar.style.cssText = 'display:flex;gap:7px;flex:0 0 auto';
@@ -2710,11 +2773,6 @@ ROOMS.forEach((r) => {
   b.addEventListener('click', () => goRoom(r));
   roomBar.appendChild(b);
 });
-const btnWalk = document.createElement('button');
-btnWalk.textContent = 'امشي بنفسي';
-btnWalk.style.borderColor = 'rgba(217,182,117,.65)';
-btnWalk.addEventListener('click', () => goRoom(ROOMS[0]));
-roomBar.appendChild(btnWalk);
 
 const labelEls = ROOMS.map((r) => {
   const d = document.createElement('div');
@@ -2727,10 +2785,10 @@ const labelEls = ROOMS.map((r) => {
 
 /* ---------- modes ---------- */
 const MODE = { state: 'overview', t: 0, dur: 1.15, from: null, to: null, then: null, floor: 0 };
-const OVER = { x: 6.685, z: 4.2, yaw: 0, pitch: -0.74 };
+const OVER = { x: 6.685, z: 5.2, yaw: 0, pitch: -0.87 };
 
 function overCam(floor) {
-  return { x: OVER.x, y: 11.6 + (floor ? A.f1 : 0), z: OVER.z, yaw: OVER.yaw, pitch: OVER.pitch };
+  return { x: OVER.x, y: 13.2 + (floor ? A.f1 : 0), z: OVER.z, yaw: OVER.yaw, pitch: OVER.pitch };
 }
 
 function easeInOut(t) {
@@ -2843,7 +2901,7 @@ function projectLabels() {
 
 function modeUpdate(dt) {
   if (MODE.state === 'overview') {
-    camera.position.set(OVER.x, 11.6 + (MODE.floor ? A.f1 : 0), OVER.z);
+    camera.position.set(OVER.x, 13.2 + (MODE.floor ? A.f1 : 0), OVER.z);
     camera.rotation.y = OVER.yaw;
     camera.rotation.x = OVER.pitch;
     camera.rotation.z = 0;
