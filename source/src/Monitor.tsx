@@ -7,6 +7,7 @@ import basinsData from './data/basins-map.json'
 import centres from './data/basin-centres.json'
 import basinNames from './data/basin-names.json'
 import GOVS from './data/govs-points.json'
+import GPM_PALETTE from './data/gpm-palette.json'
 import { fetchCatchmentRain, type Ring, type TownSeries } from './lib/catchment'
 import { fetchForecastGrid, fetchWadiSeries, gridValueAt, fetchPointNow, fetchPointRain, fetchSnapshot, retryFetch, type ForecastGrid, type PointNow, type PointRain, type Reading } from './lib/places'
 import { provider } from './lib/weather'
@@ -25,6 +26,36 @@ const TOWNS = catchments.towns as unknown as Record<string, Town>
 const BASINS = (basinsData as unknown as { basins: Basin[] }).basins
 const CENTRES = centres as unknown as Centre[]
 const GOVERNORATES = GOVS as unknown as Gov[]
+
+/** The rain frames are NASA GIBS IMERG images, and NASA publishes the exact colour scale they are
+ *  painted with: 110 steps from 0.1 mm/h upward. That turns a pixel into a rate, so the figure in the
+ *  dot's panel comes from the same pixel the picture is drawn from and cannot disagree with it.
+ *  Nearest colour is resolved once into a 32x32x32 cube so a phone can do it per pixel; a colour that
+ *  is not close to any step (an antialiased edge, the basemap bleeding through) is not rain. */
+const RATE_LUT = (() => {
+  const lut = new Int16Array(32 * 32 * 32) // tenths of a mm per hour, 0 = below the first step
+  const steps = (GPM_PALETTE as unknown as { colors: [string, number, number | null][] }).colors.map(([hex, lo, hi]) => ({
+    r: parseInt(hex.slice(0, 2), 16),
+    g: parseInt(hex.slice(2, 4), 16),
+    b: parseInt(hex.slice(4, 6), 16),
+    rate: hi ?? lo * 1.2,
+  }))
+  for (let r = 0; r < 32; r++) {
+    for (let g = 0; g < 32; g++) {
+      for (let b = 0; b < 32; b++) {
+        const R = r * 8 + 4, G = g * 8 + 4, B = b * 8 + 4
+        let best = Infinity
+        let rate = 0
+        for (const st of steps) {
+          const d = (st.r - R) ** 2 + (st.g - G) ** 2 + (st.b - B) ** 2
+          if (d < best) { best = d; rate = st.rate }
+        }
+        lut[(r << 10) | (g << 5) | b] = best <= 3600 ? Math.round(rate * 10) : 0
+      }
+    }
+  }
+  return lut
+})()
 /** Basin names from the GeoNames Egypt dump: the nearest populated place inside the basin, or the
  *  nearest one within 35 km of its centre. 152 of 479 carry a name; the rest sit in desert with no
  *  settlement in or near them, and an unnamed basin is honest where an invented label is not.
@@ -160,7 +191,8 @@ const COPY = {
     keyBasin: 'حوض: 24 ساعة قادمة · ○ مدينة',
     play: 'حرّك المطر', pause: 'أوقف', framesLoading: 'تحميل صور المطر · {k} من {n}',
     keyDots: 'النقطة البيضاء: مطر في هذا الإطار · المسها لترى ما يسقط عندها',
-    dotCell: 'قراءة المزوّد لهذه الخلية',
+    dotScale: 'مقياس الإطار',
+    dotBelow: 'أقل من 0.1',
     mapNote: 'الخريطة: أمطار مرصودة من الأقمار، وأحواض ملوّنة بتوقّع النموذج. لا تُقارن الأرقام رقمًا برقم، ولا يعني بقعة مطر على الصورة أن الرقم بجانبها خطأ: الصورة قمر يرصد سحابة على نحو عشرة كيلومترات في نصف ساعة، والرقم تقدير نموذج لحوض كامل في ساعة؛ أداة مختلفة، وقد يختلفان ولا يكون أيّهما معطوبًا.',
     basinsAll: '{k} باسم على شكلها',
     pastWin: '٢٤ ساعة ماضية', nextWin: '٢٤ ساعة قادمة',
@@ -192,7 +224,8 @@ const COPY = {
     keyBasin: 'Basin: next 24 h · ○ town',
     play: 'Play the rain', pause: 'Pause', framesLoading: 'Loading the rain frames · {k} of {n}',
     keyDots: 'White dot: rain in this frame · tap it to see what is falling there',
-    dotCell: 'provider reading for this cell',
+    dotScale: 'frame scale',
+    dotBelow: 'below 0.1',
     mapNote: 'Map: rain observed by satellite, and basins coloured by the model forecast. They are not compared number for number, and a rain blob on the picture does not mean the figure beside it is wrong: the picture is a satellite seeing cloud about ten kilometres across, every half hour, and the figure is a model estimate for a whole basin over an hour. Different instruments, and they can differ without either being broken.',
     basinsAll: '{k} named on their shape',
     pastWin: 'past 24 h', nextWin: 'next 24 h',
@@ -398,7 +431,6 @@ function useRain(towns: string[]) {
 }
 
 /** Amounts already asked for, by cell. One batched request per new cell, never per dot per frame. */
-const amounts = { current: new Map<string, number>() }
 
 const fillFor = (mm: number) =>
   mm >= 30 ? '#D2503C' : mm >= 15 ? '#E8913B' : mm >= 5 ? '#E8D45A' : mm >= 0.5 ? '#7ED07E' : '#63B3D0'
@@ -424,11 +456,11 @@ export function Monitor({ lang }: { lang: Lang }) {
   const autoStarted = useRef(false)
   // Where it is raining in the frame on screen, and how much. Positions come from the frame's own
   // pixels, which are already on the page: nothing is fetched to place a dot.
-  const [dots, setDots] = useState<{ lat: number; lon: number; mm: number | null }[]>([])
+  const [dots, setDots] = useState<{ lat: number; lon: number; rate: number }[]>([])
   // A dot is a control, not a label: tapping one opens its reading and it stays open until it is
   // closed, whatever the frame does. Labels that appeared and vanished on their own were the thing
   // he asked to remove.
-  const [tap, setTap] = useState<{ lat: number; lon: number; mm: number | null; frame: string | null; near: string | null } | null>(null)
+  const [tap, setTap] = useState<{ lat: number; lon: number; rate: number; frame: string | null; near: string | null } | null>(null)
   const dotLayer = useRef<L.LayerGroup | null>(null)
   useEffect(() => {
     if (!frame) return
@@ -490,7 +522,7 @@ export function Monitor({ lang }: { lang: Lang }) {
     const cur = frames[idx]
     const layer = rainLayers.current.get(cur)
     if (!layer) return
-    const found = new Map<string, { lat: number; lon: number; score: number }>()
+    const found = new Map<string, { lat: number; lon: number; score: number; best: number; rate: number }>()
     const container = layer.getContainer()
     for (const img of Array.from(container?.querySelectorAll('img.leaflet-tile') ?? [])) {
       const m = /\/(\d+)\/(\d+)\/(\d+)\.png/.exec(img.getAttribute('src') || '')
@@ -506,18 +538,27 @@ export function Monitor({ lang }: { lang: Lang }) {
         const d = ctx.getImageData(0, 0, 48, 48).data
         for (let y = 0; y < 48; y++) {
           for (let x = 0; x < 48; x++) {
-            const a = d[(y * 48 + x) * 4 + 3]
-            if (a < 60) continue
+            const i = (y * 48 + x) * 4
+            if (d[i + 3] < 60) continue
+            const rate = RATE_LUT[((d[i] >> 3) << 10) | ((d[i + 1] >> 3) << 5) | (d[i + 2] >> 3)]
             // pixel centre -> world -> degrees, one half-degree cell per dot
             const n = Math.pow(2, z)
             const wx = (tx + (x + 0.5) / 48) / n
             const wy = (ty + (y + 0.5) / 48) / n
             const lon = wx * 360 - 180
             const lat = (Math.atan(Math.sinh(Math.PI * (1 - 2 * wy))) * 180) / Math.PI
-            const key = `${Math.round(lat * 2) / 2},${Math.round(lon * 2) / 2}`
+            const clat = Math.round(lat * 2) / 2
+            const clon = Math.round(lon * 2) / 2
+            const key = `${clat},${clon}`
+            // The dot is drawn at the cell centre, so it carries the reading of the pixel nearest that
+            // centre: the number then matches what the picture shows where the dot sits.
+            const away = (lat - clat) ** 2 + (lon - clon) ** 2
             const cell = found.get(key)
-            if (cell) cell.score++
-            else found.set(key, { lat: Math.round(lat * 2) / 2, lon: Math.round(lon * 2) / 2, score: 1 })
+            if (!cell) found.set(key, { lat: clat, lon: clon, score: 1, best: away, rate })
+            else {
+              cell.score++
+              if (away < cell.best) { cell.best = away; cell.rate = rate }
+            }
           }
         }
       } catch {
@@ -527,19 +568,7 @@ export function Monitor({ lang }: { lang: Lang }) {
     const z = map.current?.getZoom() ?? 5
     const cap = z <= 4 ? 6 : z === 5 ? 9 : z === 6 ? 14 : 20
     const cells = [...found.values()].sort((a, b) => b.score - a.score).slice(0, cap)
-    setDots(cells.map((c) => ({ lat: c.lat, lon: c.lon, mm: amounts.current.get(`${c.lat},${c.lon}`) ?? null })))
-    const missing = cells.filter((c) => !amounts.current.has(`${c.lat},${c.lon}`)).map((c) => ({ lat: c.lat, lon: c.lon }))
-    if (!missing.length) return
-    let alive = true
-    provider
-      .snapshot(missing, retryFetch())
-      .then((r) => {
-        missing.forEach((c, i) => amounts.current.set(`${c.lat},${c.lon}`, r.rows[i]?.now.precip ?? 0))
-        if (!alive) return
-        setDots((cur2) => cur2.map((d) => ({ ...d, mm: amounts.current.get(`${d.lat},${d.lon}`) ?? d.mm })))
-      })
-      .catch(() => { /* no amount, and the dot stays a dot rather than a guess */ })
-    return () => { alive = false }
+    setDots(cells.map((c) => ({ lat: c.lat, lon: c.lon, rate: c.rate })))
   }, [ready, frames, idx])
 
   // The dot markers, rebuilt from that state: gone the moment a frame has no rain.
@@ -566,7 +595,7 @@ export function Monitor({ lang }: { lang: Lang }) {
           const km = Math.sqrt(dx * dx + dy * dy) * 111
           if (km < best) { best = km; near = lang === 'ar' ? gv.ar : gv.en }
         }
-        setTap({ lat: d.lat, lon: d.lon, mm: d.mm, frame: frames[idx] ?? null, near: best <= 250 ? near : null })
+        setTap({ lat: d.lat, lon: d.lon, rate: d.rate, frame: frames[idx] ?? null, near: best <= 250 ? near : null })
       })
       mk.addTo(g)
     }
@@ -904,13 +933,15 @@ export function Monitor({ lang }: { lang: Lang }) {
           <div ref={el} className="map" />
           {tap && (
             <div className="tapbox" role="dialog" aria-live="polite">
-              <span className="tv" dir="ltr">{tap.mm === null ? '—' : tap.mm.toFixed(1)}<small> mm</small></span>
+              <span className="tv" dir="ltr">{tap.rate === 0
+                ? t.dotBelow
+                : <>{((tap.rate / 10) / 2).toFixed(1)}<small> mm</small></>}</span>
               <span className="ts">
                 <span dir={lang === 'ar' ? 'rtl' : 'ltr'}>{tap.frame ? stamp(tap.frame, lang) : ''}</span>
                 <br />
                 <span dir="ltr">{tap.near ?? `${tap.lat.toFixed(2)}, ${tap.lon.toFixed(2)}`}</span>
                 {' · '}
-                <span dir="rtl">{t.dotCell}</span>
+                <span dir="rtl">{t.dotScale}</span>
               </span>
               <button className="tx" onClick={() => setTap(null)} aria-label={lang === 'ar' ? 'إغلاق' : 'close'}>×</button>
             </div>
