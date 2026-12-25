@@ -540,7 +540,9 @@ const sky = new THREE.Mesh(skyGeo, skyMat);
 sky.frustumCulled = false;
 scene.add(sky);
 
-scene.fog = new THREE.Fog(0xd8dee0, 70, 330);
+// fog starts close enough to soften the ground, so a window looks out onto
+// a hazy distance instead of a hard band of green under a band of sky
+scene.fog = new THREE.Fog(0xe2e0d7, 26, 175);
 
 /* ---------- environment (reflections on stone, brass, glass) ---------- */
 {
@@ -2480,6 +2482,66 @@ planter(3.9, 0.9, 1.6);
 planter(9.4, 0.9, 1.6);
 planter(28.4, 0.9, 2.0);
 planter(38.2, 0.9, 2.0);
+
+/* ---- what you see beyond the boundary ----
+   a window with nothing behind it reads as stripes: ground, wall, sky.
+   A broken tree line and a few neighbour masses give the view layers. */
+function farTree(x, z, h, r) {
+  const g = new THREE.Group();
+  g.position.set(x, 0, z);
+  const t = cyl(r * 0.13, r * 0.17, h * 0.55, 6, M.bark, 0.7);
+  t.position.y = h * 0.275;
+  g.add(t);
+  const greens = [M.leaf, M.leafDark, M.leaf];
+  for (let i = 0; i < 4; i++) {
+    const c = new THREE.Mesh(new THREE.IcosahedronGeometry(r * (1.0 - i * 0.15), 1), greens[i % 3]);
+    c.position.set((Math.random() - 0.5) * r * 0.9, h * (0.58 + i * 0.13), (Math.random() - 0.5) * r * 0.9);
+    c.castShadow = false;
+    c.receiveShadow = false;
+    g.add(c);
+  }
+  scene.add(g);
+}
+const FAR_TREES = [
+  [-14, -6, 7.5, 1.9], [-11, -22, 6.2, 1.6], [-16, 12, 8.2, 2.1], [-4, 26, 7.0, 1.8],
+  [12, 30, 6.6, 1.7], [26, 28, 7.8, 2.0], [40, 26, 6.4, 1.6], [52, 18, 7.2, 1.9],
+  [58, 2, 8.4, 2.2], [56, -14, 6.8, 1.7], [46, -26, 7.6, 2.0], [30, -30, 6.2, 1.6],
+  [14, -32, 7.4, 1.9], [-2, -30, 6.6, 1.7], [64, 12, 9.0, 2.3], [-20, 0, 8.6, 2.2],
+];
+FAR_TREES.forEach(function (a) { farTree(a[0], a[1], a[2], a[3]); });
+
+function farBlock(x, z, w, d, h, rot) {
+  const g = new THREE.Group();
+  g.position.set(x, 0, z);
+  g.rotation.y = rot || 0;
+  const body = meshOf(new THREE.BoxGeometry(w, h, d), M.stucco, { noCast: true });
+  body.position.y = h / 2;
+  g.add(body);
+  const cap = meshOf(new THREE.BoxGeometry(w + 0.5, 0.35, d + 0.5), M.travertine, { noCast: true });
+  cap.position.y = h + 0.17;
+  g.add(cap);
+  const win = meshOf(new THREE.BoxGeometry(w * 0.22, h * 0.3, 0.1), M.blackMetal, { noCast: true });
+  win.position.set(0, h * 0.55, d / 2 + 0.06);
+  g.add(win);
+  scene.add(g);
+}
+farBlock(-26, 18, 14, 11, 9, 0.3);
+farBlock(74, 6, 18, 12, 11, -0.2);
+farBlock(18, 44, 20, 13, 8, 0.05);
+farBlock(-18, -38, 16, 12, 10, 0.5);
+farBlock(48, -34, 15, 10, 9, -0.35);
+
+/* a broken shrub row just past the boundary, so the wall is not a ruled line */
+for (let i = 0; i < 26; i++) {
+  const x = -22 + i * 3.6 + (Math.random() - 0.5) * 1.6;
+  const z = 9.2 + Math.random() * 2.4;
+  const rr = 0.55 + Math.random() * 0.5;
+  const b = new THREE.Mesh(new THREE.IcosahedronGeometry(rr, 1), Math.random() > 0.5 ? M.leaf : M.leafDark);
+  b.position.set(x, rr * 0.85, z);
+  b.castShadow = false;
+  b.receiveShadow = false;
+  scene.add(b);
+}
 /* ============================================================
    performance: merge the static scene into one mesh per material
    and keep only a few real lights (emissive fixtures still glow)
