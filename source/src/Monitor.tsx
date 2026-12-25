@@ -8,7 +8,8 @@ import centres from './data/basin-centres.json'
 import basinNames from './data/basin-names.json'
 import GOVS from './data/govs-points.json'
 import { fetchCatchmentRain, type Ring, type TownSeries } from './lib/catchment'
-import { fetchForecastGrid, fetchWadiSeries, gridValueAt, fetchPointNow, fetchPointRain, fetchSnapshot, type ForecastGrid, type PointNow, type PointRain, type Reading } from './lib/places'
+import { fetchForecastGrid, fetchWadiSeries, gridValueAt, fetchPointNow, fetchPointRain, fetchSnapshot, retryFetch, type ForecastGrid, type PointNow, type PointRain, type Reading } from './lib/places'
+import { provider } from './lib/weather'
 import { agoWords, stamp } from './lib/time'
 import { live, requestLive, subscribeLive, type LiveState } from './lib/live'
 
@@ -93,6 +94,7 @@ const COPY = {
     frameAt: 'إطار {t}، {ago}', frameLatest: 'آخر إطار متاح',
     keyBasin: 'حوض: 24 ساعة قادمة · ○ مدينة',
     play: 'حرّك المطر', pause: 'أوقف', framesLoading: 'تحميل صور المطر · {k} من {n}',
+    keyDots: 'النقطة البيضاء: مطر في هذا الإطار · الرقم: ما يسقط الآن بالمليمتر عند النقطة، وتظهر بلا رقم إذا لم تسجّل القراءة مطرًا في اللحظة',
     mapNote: 'الخريطة: أمطار مرصودة من الأقمار، وأحواض ملوّنة بتوقّع النموذج. لا تُقارن الأرقام رقمًا برقم، ولا يعني بقعة مطر على الصورة أن الرقم بجانبها خطأ: الصورة قمر يرصد سحابة على نحو عشرة كيلومترات في نصف ساعة، والرقم تقدير نموذج لحوض كامل في ساعة؛ أداة مختلفة، وقد يختلفان ولا يكون أيّهما معطوبًا.',
     basinsAll: '{k} باسم على شكلها',
     pastWin: '٢٤ ساعة ماضية', nextWin: '٢٤ ساعة قادمة',
@@ -123,6 +125,7 @@ const COPY = {
     frameAt: 'frame {t}, {ago}', frameLatest: 'latest available frame',
     keyBasin: 'Basin: next 24 h · ○ town',
     play: 'Play the rain', pause: 'Pause', framesLoading: 'Loading the rain frames · {k} of {n}',
+    keyDots: 'White dot: rain in this frame · the number is what is falling there now, in mm, and a dot with no number is a place the reading puts no rain in this quarter hour',
     mapNote: 'Map: rain observed by satellite, and basins coloured by the model forecast. They are not compared number for number, and a rain blob on the picture does not mean the figure beside it is wrong: the picture is a satellite seeing cloud about ten kilometres across, every half hour, and the figure is a model estimate for a whole basin over an hour. Different instruments, and they can differ without either being broken.',
     basinsAll: '{k} named on their shape',
     pastWin: 'past 24 h', nextWin: 'next 24 h',
@@ -327,6 +330,9 @@ function useRain(towns: string[]) {
   return { ...state, retry: () => setN((x) => x + 1) }
 }
 
+/** Amounts already asked for, by cell. One batched request per new cell, never per dot per frame. */
+const amounts = { current: new Map<string, number>() }
+
 const fillFor = (mm: number) =>
   mm >= 30 ? '#D2503C' : mm >= 15 ? '#E8913B' : mm >= 5 ? '#E8D45A' : mm >= 0.5 ? '#7ED07E' : '#63B3D0'
 
@@ -349,6 +355,10 @@ export function Monitor({ lang }: { lang: Lang }) {
   const [ready, setReady] = useState(false)
   const [loadedCount, setLoadedCount] = useState(0)
   const autoStarted = useRef(false)
+  // Where it is raining in the frame on screen, and how much. Positions come from the frame's own
+  // pixels, which are already on the page: nothing is fetched to place a dot.
+  const [dots, setDots] = useState<{ lat: number; lon: number; mm: number | null }[]>([])
+  const dotLayer = useRef<L.LayerGroup | null>(null)
   useEffect(() => {
     if (!frame) return
     const latest = Date.parse(frame)
@@ -377,6 +387,7 @@ export function Monitor({ lang }: { lang: Lang }) {
       if (!layer) {
         layer = L.tileLayer(IMERG_TILES(t), {
           maxZoom: 6, opacity: 0, attribution: 'NASA GIBS / GPM IMERG', className: 'imerg', keepBuffer: 1,
+          crossOrigin: 'anonymous',
         })
         rainLayers.current.set(t, layer)
         layer.once('load', () => {
@@ -399,6 +410,91 @@ export function Monitor({ lang }: { lang: Lang }) {
     const cur = frames[idx]
     rainLayers.current.forEach((l, k) => l.setOpacity(k === cur ? 0.85 : 0))
   }, [ready, frames, idx])
+
+  // Dots: read the tiles of the frame on screen, keep the cells that carry rain, and ask the provider
+  // once for the current amount at those cells (one batched request, cached for the session; no
+  // request per point, and none at all when the frame is dry).
+  useEffect(() => {
+    if (!ready) return
+    const cur = frames[idx]
+    const layer = rainLayers.current.get(cur)
+    if (!layer) return
+    const found = new Map<string, { lat: number; lon: number; score: number }>()
+    const container = layer.getContainer()
+    for (const img of Array.from(container?.querySelectorAll('img.leaflet-tile') ?? [])) {
+      const m = /\/(\d+)\/(\d+)\/(\d+)\.png/.exec(img.getAttribute('src') || '')
+      if (!m) continue
+      const z = Number(m[1]), ty = Number(m[2]), tx = Number(m[3])
+      try {
+        const c = document.createElement('canvas')
+        c.width = 48
+        c.height = 48
+        const ctx = c.getContext('2d')
+        if (!ctx) continue
+        ctx.drawImage(img as HTMLImageElement, 0, 0, 48, 48)
+        const d = ctx.getImageData(0, 0, 48, 48).data
+        for (let y = 0; y < 48; y++) {
+          for (let x = 0; x < 48; x++) {
+            const a = d[(y * 48 + x) * 4 + 3]
+            if (a < 60) continue
+            // pixel centre -> world -> degrees, one half-degree cell per dot
+            const n = Math.pow(2, z)
+            const wx = (tx + (x + 0.5) / 48) / n
+            const wy = (ty + (y + 0.5) / 48) / n
+            const lon = wx * 360 - 180
+            const lat = (Math.atan(Math.sinh(Math.PI * (1 - 2 * wy))) * 180) / Math.PI
+            const key = `${Math.round(lat * 2) / 2},${Math.round(lon * 2) / 2}`
+            const cell = found.get(key)
+            if (cell) cell.score++
+            else found.set(key, { lat: Math.round(lat * 2) / 2, lon: Math.round(lon * 2) / 2, score: 1 })
+          }
+        }
+      } catch {
+        /* a tile we cannot read is a tile we do not place a dot from */
+      }
+    }
+    const z = map.current?.getZoom() ?? 5
+    const cap = z <= 4 ? 6 : z === 5 ? 9 : z === 6 ? 14 : 20
+    const cells = [...found.values()].sort((a, b) => b.score - a.score).slice(0, cap)
+    setDots(cells.map((c) => ({ lat: c.lat, lon: c.lon, mm: amounts.current.get(`${c.lat},${c.lon}`) ?? null })))
+    const missing = cells.filter((c) => !amounts.current.has(`${c.lat},${c.lon}`)).map((c) => ({ lat: c.lat, lon: c.lon }))
+    if (!missing.length) return
+    let alive = true
+    provider
+      .snapshot(missing, retryFetch())
+      .then((r) => {
+        missing.forEach((c, i) => amounts.current.set(`${c.lat},${c.lon}`, r.rows[i]?.now.precip ?? 0))
+        if (!alive) return
+        setDots((cur2) => cur2.map((d) => ({ ...d, mm: amounts.current.get(`${d.lat},${d.lon}`) ?? d.mm })))
+      })
+      .catch(() => { /* no amount, and the dot stays a dot rather than a guess */ })
+    return () => { alive = false }
+  }, [ready, frames, idx])
+
+  // The dot markers, rebuilt from that state: gone the moment a frame has no rain.
+  useEffect(() => {
+    const m = map.current
+    if (!m) return
+    if (!dotLayer.current) {
+      dotLayer.current = L.layerGroup().addTo(m)
+    }
+    const g = dotLayer.current
+    g.clearLayers()
+    for (const d of dots) {
+      // A dot with "0.0" beside it reads as a contradiction: the satellite says rain, the reading
+      // says none in this quarter hour. The dot keeps its place and loses its number instead.
+      const label = d.mm === null || d.mm < 0.05 ? '' : d.mm >= 10 ? d.mm.toFixed(0) : d.mm.toFixed(1)
+      L.marker([d.lat, d.lon], {
+        icon: L.divIcon({
+          className: 'raindot',
+          html: `<span>${label}</span>`,
+          iconSize: [0, 0],
+        }),
+        interactive: false,
+        keyboard: false,
+      }).addTo(g)
+    }
+  }, [dots])
 
   // The loop itself: only ever started once every frame is in.
   useEffect(() => {
@@ -716,6 +812,7 @@ export function Monitor({ lang }: { lang: Lang }) {
         </div>
         <div className="maplegend">
           <p className="mk-obs">{t.keyObs.replace('{frame}', frameLabel)}</p>
+          <p className="mk-cover">{t.keyDots}</p>
           {frames.length > 1 && !ready && <p className="mk-cover">{t.framesLoading.replace('{k}', String(loadedCount)).replace('{n}', String(frames.length))}</p>}
           {frames.length > 1 && ready && (
             <button className="mk-play" onClick={() => setPlaying((p) => !p)} aria-pressed={playing}>
