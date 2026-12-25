@@ -3109,9 +3109,9 @@ const ROOMS = [
   { id: 'master', label: 'غرفة النوم الرئيسية', x: 3.2, z: -6.6, yaw: 0, pitch: -0.02, lvl: 1 },
   { id: 'bed2', label: 'غرفة نوم ٢', x: 2.3, z: -2.8, yaw: 0, pitch: -0.03, lvl: 1 },
   { id: 'bath', label: 'الحمام', x: 11.5, z: -7.2, yaw: 0.1, pitch: -0.03, lvl: 1 },
-  { id: 'bhall', label: 'مدخل البيت التاني', x: 33.4, z: -3.6, yaw: 0, pitch: -0.03, lvl: 0, base: BP, house: 'B' },
+  { id: 'bhall', label: 'مدخل', x: 33.4, z: -3.6, yaw: 0, pitch: -0.03, lvl: 0, base: BP, house: 'B' },
   { id: 'bsalon', label: 'الصالون', x: 30.0, z: -8.6, yaw: -0.35, pitch: -0.03, lvl: 0, base: BP, house: 'B' },
-  { id: 'bdining', label: 'سفرة البيت التاني', x: 36.8, z: -8.4, yaw: 0.35, pitch: -0.03, lvl: 0, base: BP, house: 'B' },
+  { id: 'bdining', label: 'السفرة', x: 36.8, z: -8.4, yaw: 0.35, pitch: -0.03, lvl: 0, base: BP, house: 'B' },
 ];
 ROOMS.forEach((r) => {
   if (r.house === undefined) r.house = 'A';
@@ -3201,13 +3201,13 @@ const labelEls = ROOMS.map((r) => {
 /* ---------- modes ---------- */
 const MODE = { state: 'overview', t: 0, dur: 1.15, from: null, to: null, then: null, floor: 0 };
 const OVER = { x: 6.685, z: 5.2, yaw: 0, pitch: -0.87 };
-const OVER_B = { x: 33.4, z: 5.4, yaw: 0, pitch: -0.95 };
+const OVER_B = { x: 33.4, z: 11.0, y: 40.5, yaw: 0, pitch: -1.19 };
 let CUR_HOUSE = (Q.get('house') || 'A').toUpperCase();
 const curOver = () => (CUR_HOUSE === 'B' ? OVER_B : OVER);
 
 function overCam(floor) {
   const o = curOver();
-  return { x: o.x, y: 13.2 + (floor ? A.f1 : 0), z: o.z, yaw: o.yaw, pitch: o.pitch };
+  return { x: o.x, y: (o.y || 13.2) + (floor ? A.f1 : 0), z: o.z, yaw: o.yaw, pitch: o.pitch };
 }
 
 function easeInOut(t) {
@@ -3302,24 +3302,56 @@ $('#back').addEventListener('click', goOverview);
 
 /* ---------- per-frame ---------- */
 const projV = new THREE.Vector3();
-
+const houseAt = (x) => (x >= 20 ? 'B' : 'A');
+function walkRoomNow() {
+  const h = houseAt(P.x), lv = P.lvl || 0;
+  let best = null, bd = 64;
+  for (const r of ROOMS) {
+    if (r.house !== h || r.lvl !== lv) continue;
+    const dx = P.x - r.x, dz = P.z - r.z, d = dx * dx + dz * dz;
+    if (d < bd) { bd = d; best = r; }
+  }
+  return best;
+}
+const placed = [];
 function projectLabels() {
+  const walk = MODE.state !== 'overview';
+  const cur = walk ? walkRoomNow() : null;
+  placed.length = 0;
   for (let i = 0; i < ROOMS.length; i++) {
     const r = ROOMS[i];
     const el = labelEls[i];
-    if (MODE.state === 'overview' && r.lvl !== MODE.floor) {
-      el.style.opacity = '0';
-      continue;
-    }
-    projV.set(r.x, roomY(r) + 1.3, r.z);
+    if (!walk && r.lvl !== MODE.floor) { el.style.opacity = '0'; continue; }
+    if (walk && r !== cur) { el.style.opacity = '0'; continue; }
+    projV.set(r.x, roomY(r) + (walk ? 6.2 : 1.3), r.z);
     projV.project(camera);
     if (projV.z > 1 || Math.abs(projV.x) > 1.2 || Math.abs(projV.y) > 1.2) {
       el.style.opacity = '0';
       continue;
     }
-    el.style.left = ((projV.x * 0.5 + 0.5) * window.innerWidth).toFixed(1) + 'px';
-    el.style.top = ((-projV.y * 0.5 + 0.5) * window.innerHeight).toFixed(1) + 'px';
-    el.style.opacity = MODE.state === 'overview' ? '1' : '0';
+    const sx = (projV.x * 0.5 + 0.5) * window.innerWidth;
+    const sy = (-projV.y * 0.5 + 0.5) * window.innerHeight;
+    if (walk) {
+      const d = Math.hypot(P.x - r.x, P.z - r.z);
+      el.style.left = sx.toFixed(1) + 'px';
+      el.style.top = sy.toFixed(1) + 'px';
+      el.style.opacity = Math.max(0.22, Math.min(0.92, 1.18 - d / 9)).toFixed(2);
+      continue;
+    }
+    const w = el.offsetWidth || 90, h = el.offsetHeight || 22;
+    let ty = sy, ok = false;
+    for (const dy of [0, -24, 24, -48, 48]) {
+      let hit = false;
+      for (const q of placed) {
+        if (Math.abs(sx - q.x) < (w + q.w) / 2 + 6 && Math.abs(sy + dy - q.y) < (h + q.h) / 2 + 4) { hit = true; break; }
+      }
+      if (!hit) { ty = sy + dy; ok = true; break; }
+    }
+    if (!ok) { el.style.opacity = '0'; continue; }
+    placed.push({ x: sx, y: ty, w: w, h: h });
+    el.style.left = sx.toFixed(1) + 'px';
+    el.style.top = ty.toFixed(1) + 'px';
+    el.style.opacity = '1';
   }
 }
 
@@ -3327,7 +3359,7 @@ function modeUpdate(dt) {
   stepClip(dt);
   if (MODE.state === 'overview') {
     const o = curOver();
-    camera.position.set(o.x, 13.2 + (MODE.floor ? A.f1 : 0), o.z);
+    camera.position.set(o.x, (o.y || 13.2) + (MODE.floor ? A.f1 : 0), o.z);
     camera.rotation.y = o.yaw;
     camera.rotation.x = o.pitch;
     camera.rotation.z = 0;
@@ -3351,6 +3383,7 @@ function modeUpdate(dt) {
       if (then) then();
       else MODE.state = 'walk';
     }
+    projectLabels();
     return;
   }
   update(dt);
@@ -3370,3 +3403,26 @@ P.y = 0;
 
 /* start on whichever house the URL asked for */
 setHouse(CUR_HOUSE);
+
+/* verification entry: ?mode=walk&x=..&z=..&yaw=..&pitch=.. opens straight into the walk */
+if (Q.get('mode') === 'walk') {
+  const qx = parseFloat(Q.get('x')), qz = parseFloat(Q.get('z'));
+  const start = isNaN(qx) || isNaN(qz) ? ROOMS[0] : { x: qx, z: qz };
+  P.x = start.x;
+  P.z = start.z;
+  P.lvl = Q.get('lvl') === '1' ? 1 : 0;
+  P.yaw = parseFloat(Q.get('yaw') || 0) || 0;
+  P.pitch = parseFloat(Q.get('pitch') || 0) || 0;
+  const hB = houseAt(P.x) === 'B';
+  P.y = (P.lvl ? A.f1 : 0) + (hB ? BP : 0);
+  CUR_HOUSE = hB ? 'B' : 'A';
+  setHouse(CUR_HOUSE);
+  setDollhouse(null);
+  MODE.state = 'walk';
+  document.body.classList.add('walking');
+  document.body.classList.remove('overview');
+  camera.position.set(P.x, P.y + P.eye, P.z);
+  camera.rotation.y = P.yaw;
+  camera.rotation.x = P.pitch;
+  camera.rotation.z = 0;
+}
