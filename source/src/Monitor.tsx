@@ -595,7 +595,8 @@ export function Monitor({ lang }: { lang: Lang }) {
           const km = Math.sqrt(dx * dx + dy * dy) * 111
           if (km < best) { best = km; near = lang === 'ar' ? gv.ar : gv.en }
         }
-        setTap({ lat: d.lat, lon: d.lon, rate: d.rate, frame: frames[idx] ?? null, near: best <= 250 ? near : null })
+        const exact = frameRateAt(d.lat, d.lon)
+        setTap({ lat: d.lat, lon: d.lon, rate: exact ?? d.rate, frame: frames[idx] ?? null, near: best <= 250 ? near : null })
       })
       mk.addTo(g)
     }
@@ -616,6 +617,45 @@ export function Monitor({ lang }: { lang: Lang }) {
     const c = (navigator as unknown as { connection?: { saveData?: boolean; effectiveType?: string } }).connection
     if (!c || (!c.saveData && /4g|3g/.test(c.effectiveType || '4g'))) setPlaying(true)
   }, [ready, frames])
+
+  /** The frame's own rate at one point, read from the tile at its full resolution.
+   *  The dot scan reads tiles downsampled to 48x48, which averages a block of about five by five
+   *  pixels and softens the colour — that is why a tapped dot could print a smaller number than the
+   *  picture shows at that spot. At tap time the tile is already loaded, so one pixel is read
+   *  exactly: same pixel, same number. */
+  const frameRateAt = (lat: number, lon: number): number | null => {
+    const cur = frames[idx]
+    const layer = cur ? rainLayers.current.get(cur) : null
+    const imgs = Array.from(layer?.getContainer()?.querySelectorAll('img.leaflet-tile') ?? []) as HTMLImageElement[]
+    let z: number | null = null
+    for (const img of imgs) {
+      const m = /\/(\d+)\/(\d+)\/(\d+)\.png/.exec(img.getAttribute('src') || '')
+      if (m) { z = Number(m[1]); break }
+    }
+    if (z === null) return null
+    const n = Math.pow(2, z)
+    const x = ((lon + 180) / 360) * n
+    const y = ((1 - Math.log(Math.tan((lat * Math.PI) / 180) + 1 / Math.cos((lat * Math.PI) / 180)) / Math.PI) / 2) * n
+    const tx = Math.floor(x)
+    const ty = Math.floor(y)
+    const img = imgs.find((i) => (i.getAttribute('src') || '').endsWith(`/${z}/${ty}/${tx}.png`))
+    if (!img) return null
+    try {
+      const c = document.createElement('canvas')
+      c.width = 256
+      c.height = 256
+      const ctx = c.getContext('2d')
+      if (!ctx) return null
+      ctx.drawImage(img, 0, 0, 256, 256)
+      const px = Math.min(255, Math.floor((x - tx) * 256))
+      const py = Math.min(255, Math.floor((y - ty) * 256))
+      const d = ctx.getImageData(px, py, 1, 1).data
+      if (d[3] < 60) return 0
+      return RATE_LUT[((d[0] >> 3) << 10) | ((d[1] >> 3) << 5) | (d[2] >> 3)]
+    } catch {
+      return null
+    }
+  }
 
   const shownFrame = frames[idx] || frame
   const frameLabel = shownFrame
@@ -985,43 +1025,6 @@ export function Monitor({ lang }: { lang: Lang }) {
           )}
           <p className="mon-src">{t.age}: {govs.readAt ? stamp(govs.readAt, lang) : '—'}{govs.modelTime ? ` · ${t.modelAt}: ${stamp(govs.modelTime, lang)}` : ''}{govs.stale ? ` · ${t.cachedMark}` : ''} · {GOVERNORATES.length} {lang === 'ar' ? 'محافظة' : 'governorates'}</p>
         </div>
-      </div>
-
-      <div className="wadi-block">
-        <h3 className="rank-h">{t.wadiTitle}</h3>
-        <p className="rank-sub">{t.wadiSub}</p>
-        {rain.s === 'ok' && worst < 0.5 && (
-          <p className="dry-line"><span dir="ltr">{basinPast}</span> mm · {t.pastWin} · <span dir="ltr">{basinNext}</span> mm · {t.nextWin}</p>
-        )}
-        {rain.s === 'loading' && <p className="state">{t.loading}</p>}
-        {rain.s === 'err' && (
-          <div>
-            <p className="state">{t.err}</p>
-            <button className="lang" onClick={rain.retry}>{t.retry}</button>
-          </div>
-        )}
-        {rain.s === 'ok' && worst >= 0.5 && (
-          <>
-            <table className="tbl">
-              <thead><tr><th>{t.colTown}</th><th>{t.colRain}</th><th>{t.colLevel}</th><th>{t.colTravel}<small className="thsub">{t.travelPm}</small></th></tr></thead>
-              <tbody>
-                {rows.map((r) => (
-                  <tr key={r.town}>
-                    <td className="town"><a href={`#basin=${encodeURIComponent(r.town)}`} className="town-link">{nameOf(r.town, lang)}</a></td>
-                    <td className="num"><span className="val" dir="ltr">{r.mean.toFixed(2)}<small> mm</small></span><span className="pts">{r.points} {t.ptsShort}</span></td>
-                    <td><span className={`lvl lvl-${levelOf(r.mean)}`}>{t[levelOf(r.mean)]}</span></td>
-                    <td className="num trav">{tt.get(r.town) !== undefined
-                      ? <><span dir="ltr">{hrs((tt.get(r.town) as number) * 0.6)}–{hrs((tt.get(r.town) as number) * 1.4)}</span><small> h</small></>
-                      : '—'}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-            <p className="mon-src">
-              {t.age}: {stamp(rain.readAt!, lang)} · {agoWords(Date.now() - Date.parse(rain.readAt!), lang)} · {rows.reduce((a, r) => a + r.points, 0)} {t.points} {lang === 'ar' ? 'على خمسة أحواض' : 'across five catchments'}
-            </p>
-          </>
-        )}
       </div>
 
       <p className="mon-more"><a href="#page=method">{t.method}</a></p>
