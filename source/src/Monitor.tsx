@@ -400,6 +400,22 @@ export function Monitor({ lang }: { lang: Lang }) {
     rainLayers.current.forEach((l, k) => l.setOpacity(k === cur ? 0.85 : 0))
   }, [ready, frames, idx])
 
+  // The loop itself: only ever started once every frame is in.
+  useEffect(() => {
+    if (!playing || frames.length < 2) return
+    const id = window.setInterval(() => setIdx((i) => (i + 1) % frames.length), 950)
+    return () => window.clearInterval(id)
+  }, [playing, frames])
+
+  // Play by itself only where the connection can carry it. On a metered or slow phone the control is
+  // there and does nothing until it is pressed.
+  useEffect(() => {
+    if (autoStarted.current || !ready || frames.length < 2) return
+    autoStarted.current = true
+    const c = (navigator as unknown as { connection?: { saveData?: boolean; effectiveType?: string } }).connection
+    if (!c || (!c.saveData && /4g|3g/.test(c.effectiveType || '4g'))) setPlaying(true)
+  }, [ready, frames])
+
   const shownFrame = frames[idx] || frame
   const frameLabel = shownFrame
     ? t.frameAt.replace('{t}', stamp(shownFrame, lang)).replace('{ago}', agoWords(Date.now() - Date.parse(shownFrame), lang))
