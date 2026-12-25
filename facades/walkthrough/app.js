@@ -319,6 +319,13 @@ M.floorWarm = new THREE.MeshStandardMaterial({
   color: 0xffffff, roughness: 0.45, metalness: 0.0, envMapIntensity: 0.5,
 });
 TILES.floorWarm = 3.0;
+/* building B's floor: same large-format porcelain, deeper and warmer, so the
+   sun through the open roof does not blow it to white */
+M.floorB = new THREE.MeshStandardMaterial({
+  map: drawFloor({ base: '#d5c6ae', joint: 'rgba(118,102,82,0.5)', cells: 2 }),
+  color: 0xffffff, roughness: 0.52, metalness: 0.0, envMapIntensity: 0.42,
+});
+TILES.floorB = 2.4;
 
 /* ---------- geometry helpers ---------- */
 const GEO = {};
@@ -2032,8 +2039,8 @@ const BCX = B.X + B.W / 2;  // centre line
 /* ---- ground floor: floor, walls with a real entrance ---- */
 {
   const g = new THREE.BoxGeometry(B.W - 0.4, 0.06, B.D - 0.4);
-  worldUV(g, TILES.floorWarm);
-  const m = meshOf(g, M.floorWarm, { noCast: true });
+  worldUV(g, TILES.floorB);
+  const m = meshOf(g, M.floorB, { noCast: true });
   m.position.set(BCX, BP - 0.03, B.ZB / 2);
   scene.add(m);
 }
@@ -2113,11 +2120,11 @@ B_WING_WIN.forEach((cx) => {
 }
 
 /* ---- interior light: the hall and the two wings ---- */
-roomLight(BCX, BG - 1.0, -4.2, 22, 0xffd2a4, 11);
-roomLight(B.X + BWG / 2, BG - 1.0, -8.2, 12, 0xffd2a4, 9);
-roomLight(B.X + BWG + BT + BWG / 2, BG - 1.0, -8.2, 12, 0xffd2a4, 9);
+roomLight(BCX, BG - 1.0, -4.2, 15, 0xffd2a4, 6.5);
+roomLight(B.X + BWG / 2, BG - 1.0, -8.2, 12, 0xffd2a4, 5.5);
+roomLight(B.X + BWG + BT + BWG / 2, BG - 1.0, -8.2, 12, 0xffd2a4, 5.5);
 roomLight(BCX, BP + 1.9, -1.6, 4.5, 0xffd8ac, 5.0);
-roomLight(BCX, BG - 1.2, -9.6, 20, 0xffd2a4, 10);
+roomLight(BCX, BG - 1.2, -9.6, 14, 0xffd2a4, 6.0);
 
 /* ---- interior partitions ---- */
 const BL = B.X + BWG;          // left wing / tower line
@@ -2270,7 +2277,7 @@ STAIRZONES.push({ x0: BCX - 1.7, x1: BCX + 1.7, z0: -0.6, z1: 0.6, flat: BP, lvl
   place(c, cx, BFL, -1.1, Math.PI);
   mirror(cx, BFL + 1.55, -0.95, 1.0, 1.2, 0);
   pendant(cx, BG - 0.9, cz, 0.42);
-  roomLight(cx, BG - 1.4, cz, 16, 0xffd2a4, 9);
+  roomLight(cx, BG - 1.4, cz, 12, 0xffd2a4, 5.0);
   plant(cx - 2.1, -1.1, 1.2, BFL);
   const bench = new THREE.Group();
   const seat = meshOf(new THREE.BoxGeometry(2.2, 0.12, 0.5), M.walnut);
@@ -2288,6 +2295,10 @@ STAIRZONES.push({ x0: BCX - 1.7, x1: BCX + 1.7, z0: -0.6, z1: 0.6, flat: BP, lvl
   plant(cx - 2.15, -9.2, 1.5, BFL);
   plant(cx + 2.15, -12.0, 1.3, BFL);
   pendant(cx, BG - 0.9, -9.6, 0.44);
+  rug(1.8, 6.0, cx, -9.0, BFL);
+  tableLamp(cx - 0.45, BFL + 0.84, -1.1);
+  artwork(cx + 2.78, BFL + 1.45, -3.3, 0.85, 1.15, -Math.PI / 2, 'line');
+  cove(BL + 0.1, -0.25, BR - 0.1, B.ZB + 0.25, BG);
 }
 
 /* left wing: salon */
@@ -2308,8 +2319,24 @@ STAIRZONES.push({ x0: BCX - 1.7, x1: BCX + 1.7, z0: -0.6, z1: 0.6, flat: BP, lvl
   artwork(cx, BFL + 1.8, B.ZB + 0.16, 1.5, 1.0, 0, 'wash');
   curtain(B.X + 1.6, BFL, B.ZB + 0.34, 0.95, B.g - 0.2);
   curtain(B.X + BWG - 1.6, BFL, B.ZB + 0.34, 0.95, B.g - 0.2);
-  roomLight(cx, BG - 1.4, cz, 20, 0xffd2a4, 11);
+  roomLight(cx, BG - 1.4, cz, 12, 0xffd2a4, 5.5);
   plant(B.X + 1.0, B.ZB + 1.2, 1.3, BFL);
+  /* the back half of the wing, so the room does not stop at the sofa */
+  rug(2.8, 2.4, cx, -11.4, BFL);
+  const rd1 = armchair(M.leather);
+  place(rd1, cx + 2.4, BFL, -11.4, Math.PI * 0.72);
+  const rd2 = armchair(M.velvet);
+  place(rd2, cx - 2.4, BFL, -11.4, -Math.PI * 0.72);
+  const st = coffeeTable(0.9, 0.5, 0.36);
+  place(st, cx, BFL, -11.4);
+  contact(cx, -11.4, 1.3, 0.8, BFL, 0.35);
+  const sb3 = console_(1.6, 0.4, 0.7);
+  place(sb3, cx, BFL, B.ZB + 0.55);
+  tableLamp(cx - 0.45, BFL + 0.74, B.ZB + 0.55);
+  plant(cx + 3.1, B.ZB + 1.0, 1.5, BFL);
+  floorLamp(cx - 3.3, -11.0, 1.5);
+  cove(B.X + 0.25, -0.25, BL - 0.25, B.ZB + 0.25, BG);
+  pendant(cx, BG - 0.9, cz, 0.46);
 }
 
 /* right wing: dining */
@@ -2325,7 +2352,15 @@ STAIRZONES.push({ x0: BCX - 1.7, x1: BCX + 1.7, z0: -0.6, z1: 0.6, flat: BP, lvl
   place(sb, cx, BFL, B.ZB + 0.5);
   artwork(cx, BFL + 1.75, B.ZB + 0.16, 1.4, 0.95, 0, 'line');
   pendant(cx, BG - 0.9, cz, 0.44);
-  roomLight(cx, BG - 1.4, cz, 18, 0xffd2a4, 10);
+  roomLight(cx, BG - 1.4, cz, 12, 0xffd2a4, 5.5);
+  place(diningChair(), cx - 1.35, BFL, cz, -Math.PI / 2);
+  place(diningChair(), cx + 1.35, BFL, cz, Math.PI / 2);
+  const bf = console_(1.9, 0.44, 0.8);
+  place(bf, cx, BFL, B.ZB + 0.55);
+  tableLamp(cx + 0.5, BFL + 0.84, B.ZB + 0.55);
+  plant(cx - 2.7, B.ZB + 1.0, 1.4, BFL);
+  rug(2.4, 2.0, cx, -11.8, BFL);
+  cove(BR + 0.25, -0.25, B.X1 - 0.25, B.ZB + 0.25, BG);
 }
 
 /* a warm glow behind the upper glazing so the house is not dead at night */
