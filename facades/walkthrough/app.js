@@ -3314,44 +3314,56 @@ function walkRoomNow() {
   return best;
 }
 const placed = [];
+const roomNowEl = $('#roomnow');
 function projectLabels() {
   const walk = MODE.state !== 'overview';
-  const cur = walk ? walkRoomNow() : null;
   placed.length = 0;
+  if (!walk) {
+    for (let i = 0; i < ROOMS.length; i++) {
+      const r = ROOMS[i];
+      const el = labelEls[i];
+      if (r.lvl !== MODE.floor) { el.style.opacity = '0'; continue; }
+      projV.set(r.x, roomY(r) + 1.3, r.z);
+      projV.project(camera);
+      if (projV.z > 1 || Math.abs(projV.x) > 1.2 || Math.abs(projV.y) > 1.2) { el.style.opacity = '0'; continue; }
+      const sx = (projV.x * 0.5 + 0.5) * window.innerWidth;
+      const sy = (-projV.y * 0.5 + 0.5) * window.innerHeight;
+      const w = el.offsetWidth || 90, h = el.offsetHeight || 22;
+      let ty = sy, ok = false;
+      for (const dy of [0, -24, 24, -48, 48]) {
+        let hit = false;
+        for (const q of placed) {
+          if (Math.abs(sx - q.x) < (w + q.w) / 2 + 6 && Math.abs(sy + dy - q.y) < (h + q.h) / 2 + 4) { hit = true; break; }
+        }
+        if (!hit) { ty = sy + dy; ok = true; break; }
+      }
+      if (!ok) { el.style.opacity = '0'; continue; }
+      placed.push({ x: sx, y: ty, w: w, h: h });
+      el.style.left = sx.toFixed(1) + 'px';
+      el.style.top = ty.toFixed(1) + 'px';
+      el.style.opacity = '1';
+    }
+    return;
+  }
+  const cur = walkRoomNow();
+  if (roomNowEl && cur && roomNowEl.textContent !== cur.label) roomNowEl.textContent = cur.label;
+  const hh = houseAt(P.x), lv = P.lvl || 0;
+  const fx = -Math.sin(P.yaw), fz = -Math.cos(P.yaw);
   for (let i = 0; i < ROOMS.length; i++) {
     const r = ROOMS[i];
     const el = labelEls[i];
-    if (!walk && r.lvl !== MODE.floor) { el.style.opacity = '0'; continue; }
-    if (walk && r !== cur) { el.style.opacity = '0'; continue; }
-    projV.set(r.x, roomY(r) + (walk ? 6.2 : 1.3), r.z);
-    projV.project(camera);
-    if (projV.z > 1 || Math.abs(projV.x) > 1.2 || Math.abs(projV.y) > 1.2) {
+    const dx = r.x - P.x, dz = r.z - P.z;
+    const d = Math.sqrt(dx * dx + dz * dz);
+    if (r.house !== hh || r.lvl !== lv || d > 12 || d < 0.001 || (dx * fx + dz * fz) / d < 0.30) {
       el.style.opacity = '0';
       continue;
     }
-    const sx = (projV.x * 0.5 + 0.5) * window.innerWidth;
-    const sy = (-projV.y * 0.5 + 0.5) * window.innerHeight;
-    if (walk) {
-      const d = Math.hypot(P.x - r.x, P.z - r.z);
-      el.style.left = sx.toFixed(1) + 'px';
-      el.style.top = sy.toFixed(1) + 'px';
-      el.style.opacity = Math.max(0.22, Math.min(0.92, 1.18 - d / 9)).toFixed(2);
-      continue;
-    }
-    const w = el.offsetWidth || 90, h = el.offsetHeight || 22;
-    let ty = sy, ok = false;
-    for (const dy of [0, -24, 24, -48, 48]) {
-      let hit = false;
-      for (const q of placed) {
-        if (Math.abs(sx - q.x) < (w + q.w) / 2 + 6 && Math.abs(sy + dy - q.y) < (h + q.h) / 2 + 4) { hit = true; break; }
-      }
-      if (!hit) { ty = sy + dy; ok = true; break; }
-    }
-    if (!ok) { el.style.opacity = '0'; continue; }
-    placed.push({ x: sx, y: ty, w: w, h: h });
-    el.style.left = sx.toFixed(1) + 'px';
-    el.style.top = ty.toFixed(1) + 'px';
-    el.style.opacity = '1';
+    projV.set(r.x, roomY(r) + P.eye + 0.35, r.z);
+    projV.project(camera);
+    if (projV.z > 1 || Math.abs(projV.x) > 0.94 || Math.abs(projV.y) > 0.94) { el.style.opacity = '0'; continue; }
+    el.style.left = ((projV.x * 0.5 + 0.5) * window.innerWidth).toFixed(1) + 'px';
+    el.style.top = ((-projV.y * 0.5 + 0.5) * window.innerHeight).toFixed(1) + 'px';
+    el.style.opacity = Math.min(0.66, Math.max(0.2, 0.95 - d / 22)).toFixed(2);
   }
 }
 

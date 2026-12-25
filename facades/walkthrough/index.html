@@ -48,6 +48,11 @@
     padding:6px 11px;border-radius:999px;background:rgba(8,10,13,.42);
     border:1px solid rgba(217,182,117,.22);backdrop-filter:blur(6px)}
   #labels{position:fixed;inset:0;z-index:4;pointer-events:none}
+  #roomnow{position:fixed;top:14px;left:50%;transform:translateX(-50%);z-index:5;pointer-events:none;
+    font-size:11px;letter-spacing:.16em;color:#f6f1e6;padding:6px 13px;border-radius:999px;
+    background:rgba(8,10,13,.52);border:1px solid rgba(217,182,117,.30);backdrop-filter:blur(6px);
+    opacity:0;transition:opacity .4s ease;white-space:nowrap}
+  body.walking #roomnow{opacity:1}
   .lbl{position:absolute;transform:translate(-50%,-50%);white-space:nowrap;
     font-size:11px;letter-spacing:.16em;color:#f6f1e6;padding:5px 10px;border-radius:999px;
     background:rgba(8,10,13,.55);border:1px solid rgba(217,182,117,.30);
@@ -85,6 +90,7 @@
 </div></div>
 
 <div id="stick"><div id="knob"></div></div>
+<div id="roomnow"></div>
 <div id="labels"></div>
 <div id="rooms"></div>
 <div id="back">منظر عام</div>
