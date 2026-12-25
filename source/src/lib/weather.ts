@@ -12,7 +12,15 @@
  *  Nothing else in the app names Open-Meteo. */
 
 export type Pt = { lat: number; lon: number }
-export type PointRain = { past: number; next: number; mean: number }
+export type PointRain = {
+  past: number
+  next: number
+  mean: number
+  /** Highest chance of rain anywhere in the next 24 hours, in percent. A chance is not an amount: a
+   *  20% chance and no measurable total are both true at once, and a meteorological service prints
+   *  the chance rather than letting the total imply there is nothing coming. */
+  prob: number | null
+}
 export type PointNow = {
   temp: number
   hum: number
@@ -58,7 +66,7 @@ export const openMeteo: WeatherProvider = {
 
   async hourlyPrecip(pts, fetchImpl = fetch) {
     const { lat, lon } = coords(pts)
-    const url = `${BASE}?latitude=${lat}&longitude=${lon}&hourly=precipitation&past_days=1&forecast_days=2&timezone=UTC`
+    const url = `${BASE}?latitude=${lat}&longitude=${lon}&hourly=precipitation,precipitation_probability&past_days=1&forecast_days=2&timezone=UTC`
     const r = await fetchImpl(url)
     if (!r.ok) throw new Error(`weather provider HTTP ${r.status}`)
     const j = await r.json()
@@ -72,14 +80,16 @@ export const openMeteo: WeatherProvider = {
       const a: number[] = o.hourly.precipitation
       const past = pastIdx.reduce((s, k) => s + (a[k] ?? 0), 0)
       const next = nextIdx.reduce((s, k) => s + (a[k] ?? 0), 0)
-      return { past, next, mean: (past + next) / 2 }
+      const pr = Array.isArray(o.hourly.precipitation_probability) ? o.hourly.precipitation_probability : []
+      const prob = pr.length ? Math.max(...nextIdx.map((k) => pr[k] ?? 0)) : null
+      return { past, next, mean: (past + next) / 2, prob }
     })
     return { rows, readAt: new Date().toISOString(), modelTime: asUtc(times[Math.max(0, idx - 1)]) }
   },
 
   async snapshot(pts, fetchImpl = fetch) {
     const { lat, lon } = coords(pts)
-    const url = `${BASE}?latitude=${lat}&longitude=${lon}&current=temperature_2m,relative_humidity_2m,wind_speed_10m,precipitation,cloud_cover,is_day,wind_direction_10m,weather_code&hourly=precipitation,cloud_cover,is_day&forecast_hours=24&daily=sunrise,sunset&forecast_days=1&timezone=UTC`
+    const url = `${BASE}?latitude=${lat}&longitude=${lon}&current=temperature_2m,relative_humidity_2m,wind_speed_10m,precipitation,cloud_cover,is_day,wind_direction_10m,weather_code&hourly=precipitation,precipitation_probability,cloud_cover,is_day&forecast_hours=24&daily=sunrise,sunset&forecast_days=1&timezone=UTC`
     const r = await fetchImpl(url)
     if (!r.ok) throw new Error(`weather provider HTTP ${r.status}`)
     const j = await r.json()
@@ -100,7 +110,14 @@ export const openMeteo: WeatherProvider = {
           dir: o.current.wind_direction_10m ?? null,
           code: o.current.weather_code ?? null,
         },
-        rain: { past: 0, next, mean: next / 2 },
+        rain: {
+          past: 0,
+          next,
+          mean: next / 2,
+          prob: Array.isArray(o.hourly.precipitation_probability) && o.hourly.precipitation_probability.length
+            ? Math.max(...o.hourly.precipitation_probability.slice(0, 24).map((v: number | null) => v ?? 0))
+            : null,
+        },
         // The next two hours, from the same response: a scene that only reacts once the rain has
         // started is late by the time a reader looks at it.
         soon: {

@@ -47,7 +47,10 @@ async function once(width) {
     const text = m.text().slice(0, 200)
     // A third party failing to serve a tile or a font is recorded separately: it is not this page
     // failing, and treating it as one would make the streak a measure of NASA's uptime.
-    if (/Failed to load resource/i.test(text)) missing.push(text)
+    // A third party refusing a pixel read (GIBS occasionally serves a tile without its CORS header)
+    // is recorded, not counted against the page: the page already drops that tile and keeps the dots
+    // it can read from the others.
+    if (/Failed to load resource/i.test(text) || /Access to image at .*gibs\.earthdata\.nasa\.gov/i.test(text)) missing.push(text)
     else errors.push('console: ' + text)
   })
   let docStatus = 0
@@ -94,7 +97,9 @@ async function once(width) {
   if (docStatus !== 200) fails.push(`document status ${docStatus}`)
   if (!r.marker) fails.push('no build marker')
   if (!r.sky) fails.push('no sky layer')
-  if (r.skySource !== 'live' && r.skySource !== 'cached') fails.push('sky not painted from a reading (' + r.skySource + ')')
+  // Any of these is a real reading: fetched now, kept from a recent visit, or the published one.
+  // Only the neutral placeholder fails, because that means the scene is not showing weather at all.
+  if (!['live', 'cached', 'published'].includes(r.skySource)) fails.push('sky not painted from a reading (' + r.skySource + ')')
   if (r.skyVars.some((v) => !v)) fails.push('sky vars unset: ' + r.skyVars.join('|'))
   if (!r.mapCanvas) fails.push('no map canvas')
   if (r.tiles < 1) fails.push('no basemap tiles loaded')
