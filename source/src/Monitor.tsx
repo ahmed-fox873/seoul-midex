@@ -639,7 +639,6 @@ export function Monitor({ lang }: { lang: Lang }) {
       // along that coast at the default zoom, never enough to land on a different basin.
       const cap = m.getZoom() <= 5 ? 8 : m.getZoom() === 6 ? 14 : 40
       let placedCount = 0
-      const NUDGE: [number, number][] = [[0, 0], [0, -11], [0, 11], [-18, -6], [18, -6], [-18, 6], [18, 6], [0, -22], [0, 22], [-28, 0], [28, 0]]
       for (const l of [...labels.current].sort((a, b) => b.area - a.area)) {
         const node = l.marker.getElement() as HTMLElement | null
         const inner = node?.firstElementChild as HTMLElement | null
@@ -656,21 +655,19 @@ export function Monitor({ lang }: { lang: Lang }) {
           l.marker.setOpacity(0)
           continue
         }
-        let placed = false
-        for (const [dx, dy] of NUDGE) {
-          if (placedCount >= cap) break
-          const cx = base.x + dx
-          const cy = base.y + dy
-          const box = boxOf(inner, w, cx, cy)
-          if (boxes.some((b) => !(box.b <= b.t || b.b <= box.t || box.r <= b.l || box.l >= b.r))) continue
-          boxes.push(box)
-          l.marker.setLatLng(m.containerPointToLatLng([cx, cy]))
-          l.marker.setOpacity(1)
-          placedCount++
-          placed = true
-          break
+        // A name belongs on its own basin, so it is never moved: moving it with setLatLng pinned the
+        // offset in geography rather than in pixels, and the same 8 px nudge at zoom 5 became a
+        // quarter of a degree at zoom 4 — which is what he saw as names drifting onto other basins
+        // when he zoomed out. The label either fits where its basin is or it waits for a closer zoom.
+        if (placedCount >= cap) { l.marker.setOpacity(0); continue }
+        const box = boxOf(inner, w, base.x, base.y)
+        if (boxes.some((b) => !(box.b <= b.t || b.b <= box.t || box.r <= b.l || box.l >= b.r))) {
+          l.marker.setOpacity(0)
+          continue
         }
-        if (!placed) l.marker.setOpacity(0)
+        boxes.push(box)
+        l.marker.setOpacity(1)
+        placedCount++
       }
 
       // The placement above decides where a name would like to go; this decides what a reader
