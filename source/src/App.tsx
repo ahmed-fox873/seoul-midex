@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react'
-import { Transect } from './Transect'
 import { Monitor } from './Monitor'
 import Basin from './Basin'
 import Method from './Method'
@@ -85,7 +84,6 @@ export default function App() {
 
       {isMethod ? <Method lang={lang} /> : basin ? <Basin name={basin} lang={lang} /> : basinId ? <BasinAny id={basinId} lang={lang} /> : <Monitor lang={lang} />}
 
-      {!basin && !basinId && !isMethod && <Transect lang={lang} />}
 
       <footer className="foot">
         <a className="meth-link" href="#page=method">{lang === 'ar' ? 'الطريقة والحدود' : 'Method and limits'}</a><span>{t.footR}</span></footer>
