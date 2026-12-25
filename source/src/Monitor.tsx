@@ -32,6 +32,71 @@ const GOVERNORATES = GOVS as unknown as Gov[]
  *  basin page, so a name never implies water arrives at the town that gave the basin its name. */
 type BasinName = { id: number; name: string; ar: string; ar_t?: string; dist_km: number; via: string }
 const NAMES = new Map((basinNames as unknown as BasinName[]).map((n) => [n.id, n]))
+
+/** A point that is actually inside a ring, for a name that has to sit on its basin.
+ *  The label used to sit at the nearest village, and for 12 of the 189 that village lies outside the
+ *  basin it names — a name printed on a neighbour. This returns the village point when it is inside,
+ *  and otherwise the nearest point of a grid inside the polygon to it. */
+function interiorPoint(rings: [number, number][][], lon: number, lat: number): [number, number] {
+  const inside = (x: number, y: number) => {
+    let r = false
+    for (const ring of rings) {
+      for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+        const [xi, yi] = ring[i]
+        const [xj, yj] = ring[j]
+        if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) r = !r
+      }
+    }
+    return r
+  }
+  if (inside(lon, lat)) return [lon, lat]
+  let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity
+  for (const ring of rings) for (const [x, y] of ring) {
+    if (x < x0) x0 = x
+    if (x > x1) x1 = x
+    if (y < y0) y0 = y
+    if (y > y1) y1 = y
+  }
+  let best: [number, number] | null = null
+  let bestD = Infinity
+  const N = 24
+  for (let i = 0; i <= N; i++) {
+    for (let j = 0; j <= N; j++) {
+      const x = x0 + ((i + 0.5) / N) * (x1 - x0)
+      const y = y0 + ((j + 0.5) / N) * (y1 - y0)
+      if (!inside(x, y)) continue
+      const d = (x - lon) ** 2 + (y - lat) ** 2
+      if (d < bestD) { bestD = d; best = [x, y] }
+    }
+  }
+  return best ?? [lon, lat]
+}
+
+/** One name per shape. Eight names belong to several basins (بئر العبد to six of them, رأس غارب and
+ *  العريش and الطور to three): the nearest settlement is the same for neighbours, and six identical
+ *  labels on six basins read as a bug. The largest basin of each name carries it on the map; the
+ *  others keep their name on their own page. */
+const BASIN_LABEL_TEXTS = (() => {
+  const t = new Set<string>()
+  for (const n of NAMES.values()) {
+    t.add(n.ar || n.name)
+    t.add(n.name)
+  }
+  return t
+})()
+
+const LABEL_NAME = (() => {
+  const byName = new Map<string, { id: number; area: number }>()
+  for (const c of centres as unknown as { id: number; a: number }[]) {
+    const n = NAMES.get(c.id)
+    if (!n) continue
+    const key = n.ar || n.name
+    const cur = byName.get(key)
+    if (!cur || c.a > cur.area) byName.set(key, { id: c.id, area: c.a })
+  }
+  const keep = new Set([...byName.values()].map((v) => v.id))
+  return (id: number) => keep.has(id)
+})()
 /** Names that sit on a drawn basin. The five detailed wadis are separate markers, not basin names;
  *  counting them made the caption read 194 while the names file held 189. */
 const BASIN_IDS = new Set(BASINS.map((b) => b.id))
@@ -556,7 +621,7 @@ export function Monitor({ lang }: { lang: Lang }) {
         weight: 0.75,
         opacity: 0.62,
         fillColor: '#63B3D0',
-        fillOpacity: 0.055,
+        fillOpacity: 0.1,
         interactive: true,
       }).addTo(m)
       p.on('click', () => { location.hash = `b=${b.id}` })
@@ -569,14 +634,15 @@ export function Monitor({ lang }: { lang: Lang }) {
     for (const c of CENTRES) {
       const n = NAMES.get(c.id)
       if (!n) continue
-      // 38 of the 189 names have no Arabic form in GeoNames. A Latin transliteration is a name; the
-      // word "null" printed on a basin is not.
-      const label = (lang === 'ar' ? n.ar || n.name : n.name)
-      const marker = L.marker([c.lat, c.lon], {
+      if (!LABEL_NAME(c.id)) continue
+      const label = lang === 'ar' ? n.ar || n.name : n.name
+      const basin = BASINS.find((bb) => bb.id === c.id)
+      const [lon, lat] = basin ? interiorPoint(basin.rings, c.lon, c.lat) : [c.lon, c.lat]
+      const marker = L.marker([lat, lon], {
         icon: L.divIcon({ className: 'basinlabel', html: `<span>${label}</span>`, iconSize: [0, 0] }),
         interactive: false,
       }).addTo(m)
-      labels.current.push({ marker, area: c.a, at: L.latLng(c.lat, c.lon) })
+      labels.current.push({ marker, area: c.a, at: L.latLng(lat, lon) })
     }
 
     // The five detailed wadis are level-8 basins, drawn from their own boundary on top of the
@@ -585,13 +651,15 @@ export function Monitor({ lang }: { lang: Lang }) {
     const townPolys: L.Polygon[] = []
     for (const [name, town] of Object.entries(TOWNS)) {
       const ring = town.ring.map(([x, y]) => [y, x]) as [number, number][]
-      // The five detailed wadis are drawn exactly like the other 479. He asked for that twice: the
-      // difference is real (30 sampled points, their own pages) but it belongs on their pages, not
-      // as a brighter outline on a national map he reads at a glance.
-      townPolys.push(L.polygon(ring, {
-        color: '#7E9BA8', weight: 0.75, opacity: 0.62, fillColor: '#63B3D0', fillOpacity: 0.055, interactive: false,
-      }).addTo(m))
+      // The five detailed wadis are not drawn as a second layer any more. Their level-8 rings sit on
+      // top of the level-7 basins that contain them, so every one of the five was drawn twice — which
+      // is the double coverage he could see. The town keeps its name and its page; the map draws one
+      // set of basins, once.
       const c = ring.reduce((a, p) => [a[0] + p[0] / ring.length, a[1] + p[1] / ring.length], [0, 0]) as [number, number]
+      // A town whose name is also a basin name would print that name twice on the same map — three of
+      // the five did (رأس غارب, الغردقة, القصير), which is the repetition he saw. The basin already
+      // carries the name, so the town does not repeat it.
+      if (BASIN_LABEL_TEXTS.has(nameOf(name, lang))) continue
       const marker = L.marker(c, {
         icon: L.divIcon({ className: 'basinlabel', html: `<span>${nameOf(name, lang)}</span>`, iconSize: [0, 0] }),
         interactive: false,
@@ -710,6 +778,23 @@ export function Monitor({ lang }: { lang: Lang }) {
       settleTimers.length = 0
       for (let i = 1; i <= 8; i++) settleTimers.push(window.setTimeout(declutter, i * 220))
     }
+    // Neighbours now share their boundary coordinates exactly, so no seam has to be covered by a
+    // stroke. The line only thickens a little at close zoom, where a hairline outline disappears
+    // under a phone's pixel grid, and the fill firms up so a basin reads as an area and not an
+    // outline.
+    const restyle = () => {
+      const z = m.getZoom()
+      const close = z >= 7
+      for (const p of basinLayers.current) {
+        p.setStyle({
+          weight: close ? 1.2 : 0.75,
+          opacity: close ? 0.7 : 0.62,
+          fillOpacity: close ? 0.14 : 0.1,
+        })
+      }
+    }
+    m.on('zoomend', restyle)
+    restyle()
     m.on('zoomend resize moveend', settle)
     const timers = [window.setTimeout(settle, 80), window.setTimeout(settle, 700)]
     map.current = m
