@@ -224,3 +224,9 @@ h1{font-size:clamp(38px,5.4vw,68px);line-height:1.08;font-weight:600;letter-spac
 .geolabel.sea span{color:rgba(143,211,234,.78);font-size:11px;text-transform:none}
 .map-cap.stale{color:#d7a257}
 .basinlabel span{display:block;width:max-content;transform:translate(-50%,-50%);font-size:10px;line-height:1;color:#EDE6D8;white-space:nowrap;text-shadow:0 1px 3px #000,0 0 6px #000,0 0 2px #000}
+
+/* Where it is raining in the frame on screen: a white pill carrying the amount, small enough that
+   a country full of them is still a map. */
+.raindot{width:0;height:0;overflow:visible}
+.raindot span{display:block;width:max-content;transform:translate(-50%,-50%);font-family:var(--mono);font-size:10px;line-height:1;color:#0B0D0E;background:#F4F1EA;border-radius:9px;padding:2px 5px;box-shadow:0 0 0 2px rgba(11,13,14,.5);white-space:nowrap}
+.raindot span:empty{width:6px;height:6px;padding:0;border-radius:50%}
