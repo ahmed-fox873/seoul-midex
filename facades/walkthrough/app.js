@@ -196,10 +196,11 @@ const AO_LEVEL = { plaster: 0, plasterCool: 0, stucco: 0, stone: 0.45, travertin
     if (ao !== 0) {
       loadTex(spec.orm, false, (t) => {
         mat.roughnessMap = t;
-        mat.metalnessMap = t;
+        // no metalnessMap: forcing metalness to 1 turned every scanned
+        // surface into a mirror of the sky, which is why the rug read as a
+        // slate slab and the fabric read as metal
         mat.aoMap = t;
         mat.aoMapIntensity = ao === undefined ? 0.4 : ao;
-        mat.metalness = 1.0;
         mat.needsUpdate = true;
       });
     }
@@ -248,6 +249,76 @@ M.cove = new THREE.MeshStandardMaterial({
   roughness: 0.8,
 });
 M.art1 = null; // filled after canvas art is made
+
+/* ---------- floors, drawn here instead of downloaded ----------
+   the scanned marble tile had dark grout and heavy speckle, so a floor one
+   metre away read as bathroom mosaic. Large-format porcelain drawn on a
+   canvas costs nothing to download and can be as calm as it needs to be. */
+function drawFloor(opt) {
+  const o = Object.assign({ base: '#e9e3d8', joint: 'rgba(146,138,126,0.55)', vein: 'rgba(178,168,152,0.13)', cells: 2, size: 512 }, opt || {});
+  const c = document.createElement('canvas');
+  c.width = c.height = o.size;
+  const g = c.getContext('2d');
+  g.fillStyle = o.base;
+  g.fillRect(0, 0, o.size, o.size);
+  // broad, soft variation
+  for (let i = 0; i < 46; i++) {
+    const x = Math.random() * o.size, y = Math.random() * o.size;
+    const r = 34 + Math.random() * 130;
+    const rad = g.createRadialGradient(x, y, 0, x, y, r);
+    const dark = Math.random() > 0.45;
+    rad.addColorStop(0, dark ? 'rgba(198,188,172,0.10)' : 'rgba(255,252,245,0.10)');
+    rad.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = rad;
+    g.beginPath(); g.arc(x, y, r, 0, 6.2832); g.fill();
+  }
+  // faint veins
+  g.strokeStyle = o.vein;
+  for (let i = 0; i < 14; i++) {
+    g.lineWidth = 0.6 + Math.random() * 1.6;
+    g.beginPath();
+    let x = Math.random() * o.size, y = Math.random() * o.size;
+    g.moveTo(x, y);
+    for (let k = 0; k < 4; k++) {
+      x += (Math.random() - 0.5) * 190;
+      y += (Math.random() - 0.5) * 190;
+      g.quadraticCurveTo(x + (Math.random() - 0.5) * 60, y + (Math.random() - 0.5) * 60, x, y);
+    }
+    g.stroke();
+  }
+  // fine grain, very low contrast
+  for (let i = 0; i < 5000; i++) {
+    g.fillStyle = Math.random() > 0.5 ? 'rgba(255,255,255,0.05)' : 'rgba(150,142,130,0.05)';
+    g.fillRect(Math.random() * o.size, Math.random() * o.size, 1.4, 1.4);
+  }
+  // joints
+  g.strokeStyle = o.joint;
+  g.lineWidth = 2;
+  for (let i = 0; i <= o.cells; i++) {
+    const p = (i / o.cells) * o.size;
+    g.beginPath(); g.moveTo(p, 0); g.lineTo(p, o.size); g.stroke();
+    g.beginPath(); g.moveTo(0, p); g.lineTo(o.size, p); g.stroke();
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 4;
+  return t;
+}
+M.floorStone = new THREE.MeshStandardMaterial({
+  map: drawFloor({ base: '#ece6db', cells: 2 }),
+  color: 0xffffff, roughness: 0.42, metalness: 0.0, envMapIntensity: 0.55,
+});
+TILES.floorStone = 2.6;
+/* rugs: the scanned linen times its own AO came out slate, so rugs are a
+   plain wool colour instead, with one warmer accent for the living room */
+M.rug = plain(0xd9d0be, 0.96, 0.0);
+M.rugWarm = plain(0xb06a4a, 0.96, 0.0);
+M.floorWarm = new THREE.MeshStandardMaterial({
+  map: drawFloor({ base: '#e6ddcc', joint: 'rgba(150,138,120,0.45)', cells: 2 }),
+  color: 0xffffff, roughness: 0.45, metalness: 0.0, envMapIntensity: 0.5,
+});
+TILES.floorWarm = 3.0;
 
 /* ---------- geometry helpers ---------- */
 const GEO = {};
@@ -502,7 +573,7 @@ scene.fog = new THREE.Fog(0xd8dee0, 70, 330);
 }
 
 /* ---------- lights ---------- */
-const sun = new THREE.DirectionalLight(0xfff2dd, 3.1);
+const sun = new THREE.DirectionalLight(0xfff4e2, 2.35);
 sun.position.copy(SUN_DIR).multiplyScalar(60);
 sun.target.position.set(14, 0, -6);
 sun.castShadow = true;
@@ -520,7 +591,10 @@ sun.shadow.radius = 2.2;
 scene.add(sun);
 scene.add(sun.target);
 
-const hemi = new THREE.HemisphereLight(0xc3dbf0, 0x9c968c, 0.64);
+// shadows used to fall to a dark slate blue: the sun was 3.1 against a 0.64
+// sky, so anything out of the sun lost almost all its light. Interior shade
+// now keeps about 40% of the lit value, which is what a room actually does.
+const hemi = new THREE.HemisphereLight(0xd9e3e8, 0xa39c92, 1.02);
 scene.add(hemi);
 if (new URLSearchParams(location.search).get('dbg') === '1') {
   const amb = new THREE.AmbientLight(0xffffff, 2.2);
@@ -549,8 +623,8 @@ function shadowTexture() {
   c.width = c.height = 128;
   const g = c.getContext('2d');
   const grd = g.createRadialGradient(64, 64, 4, 64, 64, 62);
-  grd.addColorStop(0, 'rgba(0,0,0,0.62)');
-  grd.addColorStop(0.45, 'rgba(0,0,0,0.34)');
+  grd.addColorStop(0, 'rgba(0,0,0,0.46)');
+  grd.addColorStop(0.45, 'rgba(0,0,0,0.24)');
   grd.addColorStop(1, 'rgba(0,0,0,0)');
   g.fillStyle = grd;
   g.fillRect(0, 0, 128, 128);
@@ -562,7 +636,7 @@ const SHADOW_TEX = shadowTexture();
 const shadowMat = new THREE.MeshBasicMaterial({
   map: SHADOW_TEX,
   transparent: true,
-  opacity: 0.55,
+  opacity: 0.42,
   depthWrite: false,
   polygonOffset: true,
   polygonOffsetFactor: -3,
@@ -571,7 +645,7 @@ const shadowMat = new THREE.MeshBasicMaterial({
 function contact(x, z, w, d, y, op, rot) {
   const g = new THREE.PlaneGeometry(w, d);
   const m = new THREE.Mesh(g, shadowMat.clone());
-  m.material.opacity = op === undefined ? 0.5 : op;
+  m.material.opacity = (op === undefined ? 0.5 : op) * 0.62;
   m.rotation.x = -Math.PI / 2;
   if (rot) m.rotation.z = rot;
   m.position.set(x, (y === undefined ? 0 : y) + 0.022, z);
@@ -1244,15 +1318,17 @@ const AY = 0; // ground floor level
   const g = new THREE.BoxGeometry(A.W + 0.6, 0.5, A.D + 0.6);
   worldUV(g, 2.0);
   const m = meshOf(g, M.concrete, { noCast: true });
-  m.position.set(A.W / 2, -0.25, AF / 2);
+  // top sits 3 cm under the floor finish: two surfaces at the same height
+  // fight for the depth test, and that is the flicker he saw at floor level
+  m.position.set(A.W / 2, -0.28, AF / 2);
   scene.add(m);
 }
 
 /* ---- ground floor floor finish (stone) ---- */
 {
   const g = new THREE.BoxGeometry(A.W, 0.06, A.D);
-  worldUV(g, TILES.stone);
-  const m = meshOf(g, M.stone, { noCast: true });
+  worldUV(g, TILES.floorStone);
+  const m = meshOf(g, M.floorStone, { noCast: true });
   m.position.set(A.W / 2, -0.03, AF / 2);
   m.receiveShadow = true;
   scene.add(m);
@@ -1654,7 +1730,7 @@ function place(obj, x, y, z, ry) {
 /* ---------- living room (back left) ---------- */
 {
   const cz = -8.9;
-  rug(4.6, 3.4, 3.6, cz, 0);
+  rug(4.6, 3.4, 3.6, cz, 0, M.rugWarm);
   const s = sofa(2.6, M.linen);
   place(s, 3.6, 0, cz - 1.45, 0);
   contact(3.6, cz - 1.45, 3.0, 1.5, 0, 0.5);
@@ -1946,15 +2022,16 @@ const BCX = B.X + B.W / 2;  // centre line
   const g = new THREE.BoxGeometry(B.W + 0.8, BP + 0.25, B.D + 0.8);
   worldUV(g, 2.0);
   const m = meshOf(g, M.travertine);
-  m.position.set(BCX, (BP + 0.25) / 2 - 0.25, B.ZB / 2);
+  // 3 cm below the interior finish, so the plinth and the floor never fight
+  m.position.set(BCX, (BP + 0.25) / 2 - 0.28, B.ZB / 2);
   scene.add(m);
 }
 
 /* ---- ground floor: floor, walls with a real entrance ---- */
 {
   const g = new THREE.BoxGeometry(B.W - 0.4, 0.06, B.D - 0.4);
-  worldUV(g, TILES.stone);
-  const m = meshOf(g, M.stone, { noCast: true });
+  worldUV(g, TILES.floorWarm);
+  const m = meshOf(g, M.floorWarm, { noCast: true });
   m.position.set(BCX, BP - 0.03, B.ZB / 2);
   scene.add(m);
 }
@@ -2214,7 +2291,7 @@ STAIRZONES.push({ x0: BCX - 1.7, x1: BCX + 1.7, z0: -0.6, z1: 0.6, flat: BP, lvl
 /* left wing: salon */
 {
   const cx = B.X + BWG / 2, cz = -8.2;
-  rug(4.6, 3.4, cx, cz, BFL);
+  rug(4.6, 3.4, cx, cz, BFL, M.rugWarm);
   const s = sofa(2.6, M.linen);
   place(s, cx, BFL, cz - 1.5);
   contact(cx, cz - 1.5, 3.0, 1.5, BFL, 0.5);
@@ -2807,6 +2884,7 @@ if (SHOT) {
   velX = velZ = 0;
 }
 
+/* ---------- debug: what surface is at this point ---------- */
 /* ---------- main loop ---------- */
 let last = performance.now();
 let grabbed = false;
@@ -2839,6 +2917,21 @@ function loop(now) {
   readyFrames++;
   window.__renderedOnce = true;
   if (readyFrames === 2) startTextures();
+  if (Q.get('pick') && readyFrames === 3 && !window.__picked) {
+    window.__picked = true;
+    const [nx, ny] = Q.get('pick').split(',').map(Number);
+    const rc2 = new THREE.Raycaster();
+    rc2.setFromCamera(new THREE.Vector2(nx, ny), camera);
+    const h2 = rc2.intersectObjects(scene.children, true);
+    const el2 = document.createElement('div');
+    el2.id = 'ray';
+    el2.textContent = 'PICK ' + h2.slice(0, 4).map((h) => {
+      const m = h.object.material;
+      const c = m && m.color ? m.color.getHexString() : '??';
+      return c + '@' + h.distance.toFixed(2) + ':' + (h.object.geometry ? h.object.geometry.type.slice(0, 9) : '') + '|y' + h.point.y.toFixed(2) + '|x' + h.point.x.toFixed(2) + '|z' + h.point.z.toFixed(2);
+    }).join(' ; ');
+    document.body.appendChild(el2);
+  }
   if (SHOT && !grabbed) {
     const allTex = texPending > 0 && texDone >= texPending;
     if ((allTex && readyFrames > 4) || readyFrames > 260) {
