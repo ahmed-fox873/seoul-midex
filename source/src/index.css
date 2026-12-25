@@ -66,7 +66,7 @@ h1{font-size:clamp(38px,5.4vw,68px);line-height:1.08;font-weight:600;letter-spac
 .mapwrap{position:relative;border:1px solid var(--line);background:#0E1210}
 .map{height:420px;width:100%;background:#0E1210}
 .leaflet-container{background:#0E1210;font-family:var(--ar)}
-.map .leaflet-tile-pane .imerg{mix-blend-mode:screen}
+.map .leaflet-tile-pane .imerg,.map img.imerg{mix-blend-mode:screen}
 .maplabel{width:0;height:0;overflow:visible}
 .maplabel span{position:absolute;left:0;top:0;transform:translate(-50%,-160%);font-family:var(--mono);font-size:10px;color:#F3EDE1;white-space:nowrap;background:rgba(11,10,8,.72);padding:1px 4px;border-radius:2px;text-shadow:none}
 .rank .dry{margin:0 0 14px;font-size:14.5px;line-height:1.8;color:#D8D0C1}

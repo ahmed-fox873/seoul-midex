@@ -92,8 +92,7 @@ const COPY = {
     keyObs: 'مطر مرصود، لا توقّع · مم/ساعة · خفيف ← غزير · {frame}',
     frameAt: 'إطار {t}، {ago}', frameLatest: 'آخر إطار متاح',
     keyBasin: 'حوض: 24 ساعة قادمة · ○ مدينة',
-    keyDetailed: 'الخمسة المفصّلة: حدّ أفتح، و30 نقطة داخل كل حوض',
-    play: 'حرّك المطر', pause: 'أوقف',
+    play: 'حرّك المطر', pause: 'أوقف', framesLoading: 'تحميل صور المطر · {k} من {n}',
     mapNote: 'الخريطة: أمطار مرصودة من الأقمار، وأحواض ملوّنة بتوقّع النموذج. لا تُقارن الأرقام رقمًا برقم، ولا يعني بقعة مطر على الصورة أن الرقم بجانبها خطأ: الصورة قمر يرصد سحابة على نحو عشرة كيلومترات في نصف ساعة، والرقم تقدير نموذج لحوض كامل في ساعة؛ أداة مختلفة، وقد يختلفان ولا يكون أيّهما معطوبًا.',
     basinsAll: '{k} باسم على شكلها',
     pastWin: '٢٤ ساعة ماضية', nextWin: '٢٤ ساعة قادمة',
@@ -123,8 +122,7 @@ const COPY = {
     keyObs: 'Measured rain, not forecast · mm/h · light ← heavy · {frame}',
     frameAt: 'frame {t}, {ago}', frameLatest: 'latest available frame',
     keyBasin: 'Basin: next 24 h · ○ town',
-    keyDetailed: 'Five detailed basins: brighter outline, 30 points inside each',
-    play: 'Play the rain', pause: 'Pause',
+    play: 'Play the rain', pause: 'Pause', framesLoading: 'Loading the rain frames · {k} of {n}',
     mapNote: 'Map: rain observed by satellite, and basins coloured by the model forecast. They are not compared number for number, and a rain blob on the picture does not mean the figure beside it is wrong: the picture is a satellite seeing cloud about ten kilometres across, every half hour, and the figure is a model estimate for a whole basin over an hour. Different instruments, and they can differ without either being broken.',
     basinsAll: '{k} named on their shape',
     pastWin: 'past 24 h', nextWin: 'next 24 h',
@@ -152,10 +150,24 @@ const FRAME_PROBE =
  *
  *  Six frames at the data's own 30-minute step: 2.5 hours of cloud movement, no interpolation, and
  *  the frame time printed under the map is the time of the frame being shown. */
-const IMERG_TILES = (time: string) =>
-  `https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/IMERG_Precipitation_Rate_30min/default/${time}/GoogleMapsCompatible_Level6/{z}/{y}/{x}.png`
+const IMERG_FRAME = (time: string) =>
+  'https://gibs.earthdata.nasa.gov/wms/epsg3857/best/wms.cgi?SERVICE=WMS&REQUEST=GetMap&VERSION=1.1.1' +
+  '&LAYERS=IMERG_Precipitation_Rate_30min&STYLES=&FORMAT=image/png&TRANSPARENT=TRUE&SRS=EPSG:3857' +
+  `&BBOX=${RAIN_BBOX.join(',')}&WIDTH=1024&HEIGHT=768&TIME=${time}`
 const FRAME_STEP_MS = 30 * 60e3
 const FRAME_COUNT = 6
+/** The frames are one image each over this box, not a tile pyramid. Measured 25 Dec 2026: a 1024x768
+ *  GetMap of the whole country is 3-5 kB, where the same frame as tiles was about 30 kB at a phone
+ *  viewport and 64 kB on a desktop — the tile pyramid spends its bytes on empty ocean. Six frames
+ *  therefore cost about 20 kB in total, which at half a kilobyte per second is forty seconds, and
+ *  all six are loaded before the loop starts so a frame can never arrive late and blink. */
+const RAIN_BOUNDS: [[number, number], [number, number]] = [[20.5, 19.5], [39.0, 34.5]]
+const mercY = (lat: number) => (Math.log(Math.tan(((90 + lat) * Math.PI) / 360)) / (Math.PI / 180)) * 20037508.34 / 180
+const mercX = (lon: number) => (lon * 20037508.34) / 180
+const RAIN_BBOX = [
+  Math.round(mercX(RAIN_BOUNDS[0][0])), Math.round(mercY(RAIN_BOUNDS[0][1])),
+  Math.round(mercX(RAIN_BOUNDS[1][0])), Math.round(mercY(RAIN_BOUNDS[1][1])),
+]
 
 /** The live readings the page fetches for itself after the first paint (lib/live.ts). A hook, so a
  *  reading that lands while the page is open replaces the file's numbers without a reload. */
@@ -341,6 +353,8 @@ export function Monitor({ lang }: { lang: Lang }) {
   const [frames, setFrames] = useState<string[]>([])
   const [idx, setIdx] = useState(0)
   const [playing, setPlaying] = useState(false)
+  const [ready, setReady] = useState(false)
+  const [loadedCount, setLoadedCount] = useState(0)
   const autoStarted = useRef(false)
   useEffect(() => {
     if (!frame) return
@@ -349,25 +363,84 @@ export function Monitor({ lang }: { lang: Lang }) {
     for (let i = FRAME_COUNT - 1; i >= 0; i--) out.push(new Date(latest - i * FRAME_STEP_MS).toISOString().replace(/\.000Z$/, 'Z'))
     setFrames(out)
     setIdx(out.length - 1)
+    setReady(false)
+    setLoadedCount(0)
+    setPlaying(false)
   }, [frame])
+
+  // Every frame is fetched as an image before the loop is allowed to start. Playing while frames
+  // were still arriving is exactly what he saw: a frame, a gap, another frame. A frame that fails is
+  // counted as settled so one bad image cannot hold the animation hostage.
+  useEffect(() => {
+    if (!frames.length) return
+    let alive = true
+    const wet: Record<string, boolean> = {}
+    let settled = 0
+    const done = (t: string, has: boolean) => {
+      if (!alive) return
+      wet[t] = has
+      settled++
+      setLoadedCount(settled)
+      if (settled < frames.length) return
+      // The newest two frames of a half-hourly product are sometimes published before their
+      // granules are in, and they come back empty while the frame before them has rain (measured
+      // 25 Dec 2026: 09:00-11:30 had 3.5k-5.3k rain pixels, 12:00 and 12:30 had none). A loop that
+      // ends on two blank frames reads as "the rain vanished". Trailing frames with no data at all
+      // are dropped, at most two, and only when an earlier frame has some.
+      let end = frames.length
+      for (let k = 0; k < 2 && end > 2; k++) {
+        if (wet[frames[end - 1]] === false && frames.slice(0, end - 1).some((x) => wet[x])) end--
+        else break
+      }
+      if (end < frames.length) setFrames(frames.slice(0, end))
+      setReady(true)
+    }
+    for (const t of frames) {
+      const img = new Image()
+      img.crossOrigin = 'anonymous'
+      img.onload = () => {
+        let has = true
+        try {
+          const c = document.createElement('canvas')
+          c.width = 96
+          c.height = 72
+          const ctx = c.getContext('2d')
+          if (ctx) {
+            ctx.drawImage(img, 0, 0, 96, 72)
+            const d = ctx.getImageData(0, 0, 96, 72).data
+            let n = 0
+            for (let i = 3; i < d.length; i += 4) if (d[i] > 40) n++
+            has = n > 0
+          }
+        } catch {
+          has = true // a canvas we cannot read is not evidence of an empty frame
+        }
+        done(t, has)
+      }
+      img.onerror = () => done(t, false)
+      img.src = IMERG_FRAME(t)
+    }
+    return () => { alive = false }
+  }, [frames])
 
   // One tile layer per frame, added when that frame is shown and taken off when it is not. Nothing
   // is requested before the first frame is on the map, so a reader who never plays pays for one
   // frame, and a reader who plays pays for the next frame while looking at the current one.
   useEffect(() => {
     const m = map.current
-    if (!m || !frames.length) return
+    if (!m || !frames.length || !ready) return
     const time = frames[idx]
-    let layer = rainLayers.current.get(time)
+    let layer: L.ImageOverlay | undefined = rainLayers.current.get(time)
     if (!layer) {
-      layer = L.tileLayer(IMERG_TILES(time), {
-        maxZoom: 6, opacity: 0.85, attribution: 'NASA GIBS / GPM IMERG', className: 'imerg', keepBuffer: 1,
+      layer = L.imageOverlay(IMERG_FRAME(time), RAIN_BOUNDS, {
+        opacity: 0.9, pane: 'rain', className: 'imerg', attribution: 'NASA GIBS / GPM IMERG', zIndex: 350,
       })
       rainLayers.current.set(time, layer)
     }
+    const shown = layer
     rainLayers.current.forEach((l, k) => { if (k !== time && m.hasLayer(l)) m.removeLayer(l) })
-    if (!m.hasLayer(layer)) layer.addTo(m)
-  }, [frames, idx])
+    if (!m.hasLayer(shown)) shown.addTo(m)
+  }, [frames, idx, ready])
 
   useEffect(() => {
     if (!playing || frames.length < 2) return
@@ -379,11 +452,11 @@ export function Monitor({ lang }: { lang: Lang }) {
   // is there and does nothing until it is pressed: an animation nobody asked for must not spend a
   // quarter of a megabyte of somebody's data.
   useEffect(() => {
-    if (autoStarted.current || frames.length < 2) return
+    if (autoStarted.current || !ready || frames.length < 2) return
     autoStarted.current = true
     const c = (navigator as unknown as { connection?: { saveData?: boolean; effectiveType?: string } }).connection
     if (!c || (!c.saveData && /4g|3g/.test(c.effectiveType || '4g'))) setPlaying(true)
-  }, [frames])
+  }, [ready, frames])
 
   const shownFrame = frames[idx] || frame
   const frameLabel = shownFrame
@@ -396,7 +469,7 @@ export function Monitor({ lang }: { lang: Lang }) {
   const townLayers = useRef<L.Polygon[]>([])
   const labels = useRef<{ marker: L.Marker; area: number; at: L.LatLng }[]>([])
   const geoLabels = useRef<{ marker: L.Marker; at: L.LatLng }[]>([])
-  const rainLayers = useRef<Map<string, L.TileLayer>>(new Map())
+  const rainLayers = useRef<Map<string, L.ImageOverlay>>(new Map())
 
   // Basins: every one drawn. Colour arrives later, from the forecast.
   useEffect(() => {
@@ -404,6 +477,10 @@ export function Monitor({ lang }: { lang: Lang }) {
     const m = L.map(el.current, { zoomControl: false, attributionControl: true, scrollWheelZoom: false, preferCanvas: true })
     L.control.zoom({ position: 'topright' }).addTo(m)
     m.fitBounds([[21.9, 24.6], [32.4, 36.4]])
+    // A pane of its own, under the basins: the rain is a backdrop, and a backdrop that paints over
+    // the basin outlines and their names is not a backdrop.
+    const rainPane = m.getPane('rain') ?? m.createPane('rain')
+    rainPane.style.zIndex = '350'
     // A base with no text on it. Every country name a reader sees is one we drew ourselves, so the
     // map cannot print a name the site does not stand behind. Esri's canvas bases bake their labels
     // into the tiles - World_Dark_Gray_Base prints ISRAEL over this exact view - and a tile is
@@ -455,8 +532,11 @@ export function Monitor({ lang }: { lang: Lang }) {
     const townPolys: L.Polygon[] = []
     for (const [name, town] of Object.entries(TOWNS)) {
       const ring = town.ring.map(([x, y]) => [y, x]) as [number, number][]
+      // The five detailed wadis are drawn exactly like the other 479. He asked for that twice: the
+      // difference is real (30 sampled points, their own pages) but it belongs on their pages, not
+      // as a brighter outline on a national map he reads at a glance.
       townPolys.push(L.polygon(ring, {
-        color: '#8FD3EA', weight: 1.6, opacity: 1, fillColor: '#63B3D0', fillOpacity: 0.12, interactive: false,
+        color: '#7E9BA8', weight: 0.75, opacity: 0.62, fillColor: '#63B3D0', fillOpacity: 0.055, interactive: false,
       }).addTo(m))
       const c = ring.reduce((a, p) => [a[0] + p[0] / ring.length, a[1] + p[1] / ring.length], [0, 0]) as [number, number]
       const marker = L.marker(c, {
@@ -496,7 +576,7 @@ export function Monitor({ lang }: { lang: Lang }) {
         const inner = node?.firstElementChild as HTMLElement | null
         const w = inner?.getBoundingClientRect().width || 0
         const p = m.latLngToContainerPoint(g.at)
-        if (!w || p.x < 0 || p.y < 0 || p.x > size.x || p.y > size.y) { g.marker.setOpacity(0); continue }
+        if (!w || p.x - w / 2 < 2 || p.x + w / 2 > size.x - 2 || p.y - 8 < 2 || p.y + 8 > size.y - 2) { g.marker.setOpacity(0); continue }
         const box = boxOf(inner, w, p.x, p.y)
         if (boxes.some((b) => !(box.b <= b.t || b.b <= box.t || box.r <= b.l || box.l >= b.r))) { g.marker.setOpacity(0); continue }
         boxes.push(box)
@@ -517,18 +597,20 @@ export function Monitor({ lang }: { lang: Lang }) {
         const across = Math.sqrt(l.area * 1e6) / mpp
         if (across < 10) { l.marker.setOpacity(0); continue }
         const base = m.latLngToContainerPoint(l.at)
-        if (!w || base.x < -20 || base.y < -20 || base.x > size.x + 20 || base.y > size.y + 20) {
+        // A name half off the edge is a name he cannot read and cannot move: hide it instead of
+        // printing a clipped fragment against the frame.
+        if (!w || base.x - w / 2 < 2 || base.x + w / 2 > size.x - 2 || base.y - 8 < 2 || base.y + 8 > size.y - 2) {
           l.marker.setOpacity(0)
           continue
         }
         let placed = false
         for (const [dx, dy] of NUDGE) {
+          if (placedCount >= cap) break
           const cx = base.x + dx
           const cy = base.y + dy
           const box = boxOf(inner, w, cx, cy)
           if (boxes.some((b) => !(box.b <= b.t || b.b <= box.t || box.r <= b.l || box.l >= b.r))) continue
           boxes.push(box)
-          if (placedCount >= cap) continue
           l.marker.setLatLng(m.containerPointToLatLng([cx, cy]))
           l.marker.setOpacity(1)
           placedCount++
@@ -537,12 +619,53 @@ export function Monitor({ lang }: { lang: Lang }) {
         }
         if (!placed) l.marker.setOpacity(0)
       }
+
+      // The placement above decides where a name would like to go; this decides what a reader
+      // actually sees. It reads the boxes the browser has really laid out, in one coordinate space,
+      // and drops any name that would touch one already accepted — so no pair of names can overlap
+      // on screen whatever the placement pass concluded.
+      const origin = m.getContainer().getBoundingClientRect()
+      const seen: { l: number; t: number; r: number; b: number }[] = []
+      const keep = (marker: L.Marker, node: HTMLElement | null) => {
+        if (!node) return false
+        const r = node.getBoundingClientRect()
+        const box = { l: r.left - origin.left, t: r.top - origin.top, r: r.right - origin.left, b: r.bottom - origin.top }
+        if (box.r - box.l < 2 || box.b - box.t < 2) return false
+        if (seen.some((b) => !(box.b <= b.t || b.b <= box.t || box.r <= b.l || box.l >= b.r))) return false
+        seen.push(box)
+        return true
+      }
+      for (const g of geoLabels.current) {
+        const node = g.marker.getElement() as HTMLElement | null
+        const inner = node?.firstElementChild as HTMLElement | null
+        if (Number(node?.style.opacity ?? 1) === 0) continue
+        if (!keep(g.marker, inner)) g.marker.setOpacity(0)
+      }
+      for (const l of [...labels.current].sort((a, b) => b.area - a.area)) {
+        const node = l.marker.getElement() as HTMLElement | null
+        const inner = node?.firstElementChild as HTMLElement | null
+        if (Number(node?.style.opacity ?? 1) === 0) continue
+        if (!keep(l.marker, inner)) l.marker.setOpacity(0)
+      }
     }
-    m.on('zoomend resize moveend', declutter)
-    const timers = [window.setTimeout(declutter, 80), window.setTimeout(declutter, 600)]
+    // One pass is not enough. Leaflet finishes moving markers after `zoomend`, and a label's own
+    // width is only final once the webfont is in: a single pass measured with the fallback font
+    // leaves neighbours overlapping by a few pixels (measured on the live page: two pairs at zoom 6,
+    // three at zoom 7). So the declutter re-runs across the settle, and the last pass is the one
+    // that decides what a reader sees.
+    const settleTimers: number[] = []
+    const settle = () => {
+      declutter()
+      settleTimers.forEach((x) => window.clearTimeout(x))
+      settleTimers.length = 0
+      for (let i = 1; i <= 8; i++) settleTimers.push(window.setTimeout(declutter, i * 220))
+    }
+    m.on('zoomend resize moveend', settle)
+    const timers = [window.setTimeout(settle, 80), window.setTimeout(settle, 700)]
     map.current = m
     return () => {
       timers.forEach((x) => window.clearTimeout(x))
+      settleTimers.forEach((x) => window.clearTimeout(x))
       labels.current = []
       geoLabels.current = []
       basinLayers.current = []
@@ -635,15 +758,15 @@ export function Monitor({ lang }: { lang: Lang }) {
           <div ref={el} className="map" />
         </div>
         <div className="maplegend">
-          <div className="mk-ramp" aria-hidden="true"><i /><i /><i /><i /><i /></div>
           <p className="mk-obs">{t.keyObs.replace('{frame}', frameLabel)}</p>
-          {frames.length > 1 && (
+          {frames.length > 1 && !ready && <p className="mk-cover">{t.framesLoading.replace('{k}', String(loadedCount)).replace('{n}', String(frames.length))}</p>}
+          {frames.length > 1 && ready && (
             <button className="mk-play" onClick={() => setPlaying((p) => !p)} aria-pressed={playing}>
               <span aria-hidden="true">{playing ? '❙❙' : '▶'}</span> {playing ? t.pause : t.play}
             </button>
           )}
+          <div className="mk-ramp" aria-hidden="true"><i /><i /><i /><i /><i /></div>
           <p className="mk-cover">{t.keyBasin}</p>
-          <p className="mk-cover">{t.keyDetailed}</p>
           <p className="map-cap">{fcLine}{' '}<span dir="ltr">·</span> {t.basinsAll.replace('{n}', String(BASINS.length)).replace('{k}', String(NAMED_DRAWN))}</p>
           {grid?.stale && (
             <p className="map-cap stale">{t.gridCached.replace('{t}', stamp(grid.v.readAt, lang)).replace('{d}', agoWords(grid.ageMs, lang))}</p>
