@@ -3031,7 +3031,7 @@ requestAnimationFrame(loop);
    ============================================================ */
 
 const CLIP_Y = 1.38;
-const NO_CLIP = ['grass', 'leafCard', 'lamp', 'cove', 'soil', 'paving', 'terracotta', 'bark', 'leaf', 'leafDark'];
+const NO_CLIP = ['grass', 'leafCard', 'lamp', 'cove', 'soil', 'paving', 'bark', 'leaf', 'leafDark'];
 renderer.localClippingEnabled = true;
 
 const PL_UP = new THREE.Plane(new THREE.Vector3(0, -1, 0), CLIP_Y);
@@ -3060,7 +3060,7 @@ function stepClip(dt) {
   PL_UP1.constant = A.f1 + clipH;
   if (CLIP_TWEEN.t >= 1) CLIP_TWEEN.active = false;
 }
-const SKIP_MATS = new Set(['grass', 'leafCard', 'soil', 'paving', 'terracotta', 'bark', 'leaf', 'leafDark']
+const SKIP_MATS = new Set(['grass', 'leafCard', 'soil', 'paving', 'bark', 'leaf', 'leafDark']
   .map((k) => M[k]).filter(Boolean));
 let clipTargets = null;
 
@@ -3109,7 +3109,15 @@ const ROOMS = [
   { id: 'master', label: 'غرفة النوم الرئيسية', x: 3.2, z: -6.6, yaw: 0, pitch: -0.02, lvl: 1 },
   { id: 'bed2', label: 'غرفة نوم ٢', x: 2.3, z: -2.8, yaw: 0, pitch: -0.03, lvl: 1 },
   { id: 'bath', label: 'الحمام', x: 11.5, z: -7.2, yaw: 0.1, pitch: -0.03, lvl: 1 },
+  { id: 'bhall', label: 'مدخل البيت التاني', x: 33.4, z: -3.6, yaw: 0, pitch: -0.03, lvl: 0, base: BP, house: 'B' },
+  { id: 'bsalon', label: 'الصالون', x: 30.0, z: -8.6, yaw: -0.35, pitch: -0.03, lvl: 0, base: BP, house: 'B' },
+  { id: 'bdining', label: 'سفرة البيت التاني', x: 36.8, z: -8.4, yaw: 0.35, pitch: -0.03, lvl: 0, base: BP, house: 'B' },
 ];
+ROOMS.forEach((r) => {
+  if (r.house === undefined) r.house = 'A';
+  if (r.base === undefined) r.base = 0;
+});
+const roomY = (r) => (r.lvl ? A.f1 : 0) + r.base;
 
 const roomBar = $('#rooms');
 const labelLayer = $('#labels');
@@ -3138,6 +3146,37 @@ const fBtns = [0, 1].map((f) => {
 });
 roomBar.appendChild(floorBar);
 
+// two houses: the room buttons belong to whichever one is showing
+const houseBar = document.createElement('div');
+houseBar.style.cssText = 'display:flex;gap:7px;flex:0 0 auto';
+const hBtns = [['A', 'البيت ١'], ['B', 'البيت ٢']].map(([h, txt]) => {
+  const b = document.createElement('button');
+  b.textContent = txt;
+  b.dataset.house = h;
+  b.addEventListener('click', () => setHouse(h));
+  houseBar.appendChild(b);
+  return b;
+});
+roomBar.insertBefore(houseBar, roomBar.firstChild);
+
+function setHouse(h) {
+  CUR_HOUSE = h;
+  hBtns.forEach((b) => b.classList.toggle('on', b.dataset.house === h));
+  roomBar.querySelectorAll('button[data-id]').forEach((b) => {
+    const r = ROOMS.filter((x) => x.id === b.dataset.id)[0];
+    b.style.display = (r && r.house === h) ? '' : 'none';
+  });
+  floorBar.style.display = h === 'A' ? 'flex' : 'none';
+  if (MODE.state === 'overview') {
+    setDollhouse(0);
+    const c = overCam(0);
+    camera.position.set(c.x, c.y, c.z);
+    camera.rotation.y = curOver().yaw;
+    camera.rotation.x = curOver().pitch;
+  }
+}
+window.setHouse = setHouse;
+
 const sep = document.createElement('div');
 sep.style.cssText = 'flex:0 0 1px;background:rgba(217,182,117,.25);margin:4px 3px';
 roomBar.appendChild(sep);
@@ -3162,9 +3201,13 @@ const labelEls = ROOMS.map((r) => {
 /* ---------- modes ---------- */
 const MODE = { state: 'overview', t: 0, dur: 1.15, from: null, to: null, then: null, floor: 0 };
 const OVER = { x: 6.685, z: 5.2, yaw: 0, pitch: -0.87 };
+const OVER_B = { x: 33.4, z: 5.4, yaw: 0, pitch: -0.95 };
+let CUR_HOUSE = (Q.get('house') || 'A').toUpperCase();
+const curOver = () => (CUR_HOUSE === 'B' ? OVER_B : OVER);
 
 function overCam(floor) {
-  return { x: OVER.x, y: 13.2 + (floor ? A.f1 : 0), z: OVER.z, yaw: OVER.yaw, pitch: OVER.pitch };
+  const o = curOver();
+  return { x: o.x, y: 13.2 + (floor ? A.f1 : 0), z: o.z, yaw: o.yaw, pitch: o.pitch };
 }
 
 function easeInOut(t) {
@@ -3206,7 +3249,7 @@ function showFloor(f) {
     tweenClip(CLIP_Y, MODE.dur);
     MODE.state = 'fly';
     MODE.from = cameraState();
-    MODE.to = { x: c.x, y: c.y, z: c.z, yaw: OVER.yaw, pitch: OVER.pitch };
+    MODE.to = { x: c.x, y: c.y, z: c.z, yaw: curOver().yaw, pitch: curOver().pitch };
     MODE.t = 0;
     MODE.then = () => {
       MODE.state = 'overview';
@@ -3218,13 +3261,13 @@ function showFloor(f) {
 
 function goRoom(r) {
   if (dollhouseFloor !== null) tweenClip(60, MODE.dur);
-  const y = (r.lvl ? A.f1 : 0) + P.eye;
+  const y = roomY(r) + P.eye;
   flyTo({ x: r.x, y: y, z: r.z, yaw: r.yaw, pitch: r.pitch }, () => {
     setDollhouse(null);
     P.x = r.x;
     P.z = r.z;
     P.lvl = r.lvl;
-    P.y = r.lvl ? A.f1 : 0;
+    P.y = roomY(r);
     P.yaw = r.yaw;
     P.pitch = r.pitch;
     velX = velZ = 0;
@@ -3246,7 +3289,7 @@ function goOverview() {
   MODE.state = 'fly';
   MODE.from = cameraState();
   const c = overCam(f);
-  MODE.to = { x: c.x, y: c.y, z: c.z, yaw: OVER.yaw, pitch: OVER.pitch };
+  MODE.to = { x: c.x, y: c.y, z: c.z, yaw: curOver().yaw, pitch: curOver().pitch };
   MODE.t = 0;
   MODE.then = () => {
     MODE.state = 'overview';
@@ -3268,7 +3311,7 @@ function projectLabels() {
       el.style.opacity = '0';
       continue;
     }
-    projV.set(r.x, (r.lvl ? A.f1 : 0) + 1.3, r.z);
+    projV.set(r.x, roomY(r) + 1.3, r.z);
     projV.project(camera);
     if (projV.z > 1 || Math.abs(projV.x) > 1.2 || Math.abs(projV.y) > 1.2) {
       el.style.opacity = '0';
@@ -3283,9 +3326,10 @@ function projectLabels() {
 function modeUpdate(dt) {
   stepClip(dt);
   if (MODE.state === 'overview') {
-    camera.position.set(OVER.x, 13.2 + (MODE.floor ? A.f1 : 0), OVER.z);
-    camera.rotation.y = OVER.yaw;
-    camera.rotation.x = OVER.pitch;
+    const o = curOver();
+    camera.position.set(o.x, 13.2 + (MODE.floor ? A.f1 : 0), o.z);
+    camera.rotation.y = o.yaw;
+    camera.rotation.x = o.pitch;
     camera.rotation.z = 0;
     projectLabels();
     return;
@@ -3320,6 +3364,9 @@ document.body.classList.add('overview');
 MODE.state = 'overview';
 const c0 = overCam(0);
 camera.position.set(c0.x, c0.y, c0.z);
-camera.rotation.y = OVER.yaw;
-camera.rotation.x = OVER.pitch;
+camera.rotation.y = curOver().yaw;
+camera.rotation.x = curOver().pitch;
 P.y = 0;
+
+/* start on whichever house the URL asked for */
+setHouse(CUR_HOUSE);
