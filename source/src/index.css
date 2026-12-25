@@ -184,6 +184,10 @@ h1{font-size:clamp(38px,5.4vw,68px);line-height:1.08;font-weight:600;letter-spac
 .mk-town{display:flex;align-items:center;gap:5px;margin-top:4px!important}
 .mk-town i{width:9px;height:9px;border-radius:50%;border:2px solid #EDE6D8;display:inline-block;flex:none}
 .mk-cover{margin-top:4px!important;color:#A79F91}
+/* The animation control sits with the legend it belongs to, small enough not to compete with it. */
+.mk-play{display:inline-flex;align-items:center;gap:6px;margin-top:6px;font-family:var(--mono);font-size:10.5px;letter-spacing:.06em;color:var(--bone);background:none;border:1px solid var(--line);padding:4px 9px;cursor:pointer}
+.mk-play:hover{border-color:var(--muted)}
+.mk-play span{font-size:8px;line-height:1;letter-spacing:0}
 .fml{font-family:var(--mono);direction:ltr;unicode-bidi:isolate;white-space:nowrap}
 /* The change series: dashed pale line is what the past 24 hours did, solid warm line is what the
    next 24 hours are forecast to do, on the same line and the same scale. */

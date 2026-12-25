@@ -92,6 +92,8 @@ const COPY = {
     keyObs: 'مطر مرصود، لا توقّع · مم/ساعة · خفيف ← غزير · {frame}',
     frameAt: 'إطار {t}، {ago}', frameLatest: 'آخر إطار متاح',
     keyBasin: 'حوض: 24 ساعة قادمة · ○ مدينة',
+    keyDetailed: 'الخمسة المفصّلة: حدّ أفتح، و30 نقطة داخل كل حوض',
+    play: 'حرّك المطر', pause: 'أوقف',
     mapNote: 'الخريطة: أمطار مرصودة من الأقمار، وأحواض ملوّنة بتوقّع النموذج. لا تُقارن الأرقام رقمًا برقم، ولا يعني بقعة مطر على الصورة أن الرقم بجانبها خطأ: الصورة قمر يرصد سحابة على نحو عشرة كيلومترات في نصف ساعة، والرقم تقدير نموذج لحوض كامل في ساعة؛ أداة مختلفة، وقد يختلفان ولا يكون أيّهما معطوبًا.',
     basinsAll: '{k} باسم على شكلها',
     pastWin: '٢٤ ساعة ماضية', nextWin: '٢٤ ساعة قادمة',
@@ -121,6 +123,8 @@ const COPY = {
     keyObs: 'Measured rain, not forecast · mm/h · light ← heavy · {frame}',
     frameAt: 'frame {t}, {ago}', frameLatest: 'latest available frame',
     keyBasin: 'Basin: next 24 h · ○ town',
+    keyDetailed: 'Five detailed basins: brighter outline, 30 points inside each',
+    play: 'Play the rain', pause: 'Pause',
     mapNote: 'Map: rain observed by satellite, and basins coloured by the model forecast. They are not compared number for number, and a rain blob on the picture does not mean the figure beside it is wrong: the picture is a satellite seeing cloud about ten kilometres across, every half hour, and the figure is a model estimate for a whole basin over an hour. Different instruments, and they can differ without either being broken.',
     basinsAll: '{k} named on their shape',
     pastWin: 'past 24 h', nextWin: 'next 24 h',
@@ -139,6 +143,19 @@ const CACHE_KEY = 'seoul.precip.v2'
  *  `layer-time-actual` header and the legend prints that time and its age. */
 const FRAME_PROBE =
   'https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/IMERG_Precipitation_Rate_30min/default/GoogleMapsCompatible_Level6/5/13/18.png'
+
+/** One tile template per frame: GIBS takes the frame's own time in the path, so an animation is the
+ *  same layer asked for at six moments instead of one. Measured 25 Dec 2026: a tile is 1.3-3.6 kB,
+ *  the phone view needs about six of them, so a frame is roughly 20 kB and six frames about 120 kB
+ *  — which is why they load one at a time behind the frame that is already on screen, and why the
+ *  loop starts after two frames rather than waiting for all six.
+ *
+ *  Six frames at the data's own 30-minute step: 2.5 hours of cloud movement, no interpolation, and
+ *  the frame time printed under the map is the time of the frame being shown. */
+const IMERG_TILES = (time: string) =>
+  `https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/IMERG_Precipitation_Rate_30min/default/${time}/GoogleMapsCompatible_Level6/{z}/{y}/{x}.png`
+const FRAME_STEP_MS = 30 * 60e3
+const FRAME_COUNT = 6
 
 /** The live readings the page fetches for itself after the first paint (lib/live.ts). A hook, so a
  *  reading that lands while the page is open replaces the file's numbers without a reload. */
@@ -318,8 +335,59 @@ export function Monitor({ lang }: { lang: Lang }) {
   const basins = useBasinRain(gridState.done && !grid)
   const govs = useGovReadings()
   const frame = useSatelliteFrame()
-  const frameLabel = frame
-    ? t.frameAt.replace('{t}', stamp(frame, lang)).replace('{ago}', agoWords(Date.now() - Date.parse(frame), lang))
+  // The animation: the newest frame GIBS actually has, then the five before it at the data's own
+  // 30-minute step. Built from the probe's `layer-time-actual`, never from the clock, because the
+  // newest frame is hours behind and a frame that does not exist answers 404.
+  const [frames, setFrames] = useState<string[]>([])
+  const [idx, setIdx] = useState(0)
+  const [playing, setPlaying] = useState(false)
+  const autoStarted = useRef(false)
+  useEffect(() => {
+    if (!frame) return
+    const latest = Date.parse(frame)
+    const out: string[] = []
+    for (let i = FRAME_COUNT - 1; i >= 0; i--) out.push(new Date(latest - i * FRAME_STEP_MS).toISOString().replace(/\.000Z$/, 'Z'))
+    setFrames(out)
+    setIdx(out.length - 1)
+  }, [frame])
+
+  // One tile layer per frame, added when that frame is shown and taken off when it is not. Nothing
+  // is requested before the first frame is on the map, so a reader who never plays pays for one
+  // frame, and a reader who plays pays for the next frame while looking at the current one.
+  useEffect(() => {
+    const m = map.current
+    if (!m || !frames.length) return
+    const time = frames[idx]
+    let layer = rainLayers.current.get(time)
+    if (!layer) {
+      layer = L.tileLayer(IMERG_TILES(time), {
+        maxZoom: 6, opacity: 0.85, attribution: 'NASA GIBS / GPM IMERG', className: 'imerg', keepBuffer: 1,
+      })
+      rainLayers.current.set(time, layer)
+    }
+    rainLayers.current.forEach((l, k) => { if (k !== time && m.hasLayer(l)) m.removeLayer(l) })
+    if (!m.hasLayer(layer)) layer.addTo(m)
+  }, [frames, idx])
+
+  useEffect(() => {
+    if (!playing || frames.length < 2) return
+    const id = window.setInterval(() => setIdx((i) => (i + 1) % frames.length), 950)
+    return () => window.clearInterval(id)
+  }, [playing, frames])
+
+  // Play by itself only where the connection can carry it. On a metered or slow phone the control
+  // is there and does nothing until it is pressed: an animation nobody asked for must not spend a
+  // quarter of a megabyte of somebody's data.
+  useEffect(() => {
+    if (autoStarted.current || frames.length < 2) return
+    autoStarted.current = true
+    const c = (navigator as unknown as { connection?: { saveData?: boolean; effectiveType?: string } }).connection
+    if (!c || (!c.saveData && /4g|3g/.test(c.effectiveType || '4g'))) setPlaying(true)
+  }, [frames])
+
+  const shownFrame = frames[idx] || frame
+  const frameLabel = shownFrame
+    ? t.frameAt.replace('{t}', stamp(shownFrame, lang)).replace('{ago}', agoWords(Date.now() - Date.parse(shownFrame), lang))
     : t.frameLatest
 
   const el = useRef<HTMLDivElement | null>(null)
@@ -327,6 +395,8 @@ export function Monitor({ lang }: { lang: Lang }) {
   const basinLayers = useRef<L.Polygon[]>([])
   const townLayers = useRef<L.Polygon[]>([])
   const labels = useRef<{ marker: L.Marker; area: number; at: L.LatLng }[]>([])
+  const geoLabels = useRef<{ marker: L.Marker; at: L.LatLng }[]>([])
+  const rainLayers = useRef<Map<string, L.TileLayer>>(new Map())
 
   // Basins: every one drawn. Colour arrives later, from the forecast.
   useEffect(() => {
@@ -342,21 +412,21 @@ export function Monitor({ lang }: { lang: Lang }) {
     L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
       maxZoom: 8, attribution: '© Esri, Maxar, Earthstar Geographics', className: 'base',
     }).addTo(m)
-    L.tileLayer(
-      'https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/IMERG_Precipitation_Rate_30min/default/GoogleMapsCompatible_Level6/{z}/{y}/{x}.png',
-      { maxZoom: 6, opacity: 0.85, attribution: 'NASA GIBS / GPM IMERG', className: 'imerg' },
-    ).addTo(m)
+    // The rain layer is added by the frame effects below, one frame at a time.
 
 
     const polys: L.Polygon[] = []
     for (const b of BASINS) {
       const rings = b.rings.map((r) => r.map(([x, y]) => [y, x] as [number, number]))
+      // Every basin is drawn, and it has to be visible as a basin: at 0.6 px and 0.55 opacity on a
+      // dark basemap the national layer was invisible and only the five detailed wadis showed, which
+      // is the question he asked ("why are three basins different from the rest").
       const p = L.polygon(rings, {
-        color: '#55707A',
-        weight: 0.6,
-        opacity: 0.55,
+        color: '#7E9BA8',
+        weight: 0.75,
+        opacity: 0.62,
         fillColor: '#63B3D0',
-        fillOpacity: 0.05,
+        fillOpacity: 0.055,
         interactive: true,
       }).addTo(m)
       p.on('click', () => { location.hash = `b=${b.id}` })
@@ -400,16 +470,38 @@ export function Monitor({ lang }: { lang: Lang }) {
     // The map's own names last, so they paint above the basin labels: the basemap carries no text,
     // and a country name that a basin label can cover is a name the reader may not see.
     for (const g of GEO_LABELS) {
-      L.marker([g.lat, g.lon], {
+      const marker = L.marker([g.lat, g.lon], {
         icon: L.divIcon({ className: `geolabel${g.sea ? ' sea' : ''}`, html: `<span>${lang === 'ar' ? g.ar : g.en}</span>`, iconSize: [0, 0] }),
         interactive: false, keyboard: false,
       }).addTo(m)
+      geoLabels.current.push({ marker, at: L.latLng(g.lat, g.lon) })
     }
 
     const declutter = () => {
       const size = m.getSize()
       if (!size.x) return
       const boxes: { l: number; t: number; r: number; b: number }[] = []
+      // Country and sea names are placed first and never nudged: they are few, they are the frame a
+      // reader needs to know where they are looking, and they used to be exempt from the declutter
+      // entirely, which is why مصر and سيناء and البحر الأحمر piled on top of each other when he
+      // zoomed out.
+      const boxOf = (node: HTMLElement | null, w: number, cx: number, cy: number) => ({
+        l: cx - w / 2 - 2,
+        r: cx + w / 2 + 2,
+        t: cy - 8,
+        b: cy + 8,
+      })
+      for (const g of geoLabels.current) {
+        const node = g.marker.getElement() as HTMLElement | null
+        const inner = node?.firstElementChild as HTMLElement | null
+        const w = inner?.getBoundingClientRect().width || 0
+        const p = m.latLngToContainerPoint(g.at)
+        if (!w || p.x < 0 || p.y < 0 || p.x > size.x || p.y > size.y) { g.marker.setOpacity(0); continue }
+        const box = boxOf(inner, w, p.x, p.y)
+        if (boxes.some((b) => !(box.b <= b.t || b.b <= box.t || box.r <= b.l || box.l >= b.r))) { g.marker.setOpacity(0); continue }
+        boxes.push(box)
+        g.marker.setOpacity(1)
+      }
       // A name belongs on its shape, so a nudge is capped at ~25 px: enough to clear a neighbour
       // along that coast at the default zoom, never enough to land on a different basin.
       const cap = m.getZoom() <= 5 ? 8 : m.getZoom() === 6 ? 14 : 40
@@ -433,7 +525,7 @@ export function Monitor({ lang }: { lang: Lang }) {
         for (const [dx, dy] of NUDGE) {
           const cx = base.x + dx
           const cy = base.y + dy
-          const box = { l: cx - w / 2 - 2, r: cx + w / 2 + 2, t: cy - 8, b: cy + 8 }
+          const box = boxOf(inner, w, cx, cy)
           if (boxes.some((b) => !(box.b <= b.t || b.b <= box.t || box.r <= b.l || box.l >= b.r))) continue
           boxes.push(box)
           if (placedCount >= cap) continue
@@ -452,7 +544,9 @@ export function Monitor({ lang }: { lang: Lang }) {
     return () => {
       timers.forEach((x) => window.clearTimeout(x))
       labels.current = []
+      geoLabels.current = []
       basinLayers.current = []
+      rainLayers.current.clear()
       m.remove()
       map.current = null
     }
@@ -543,7 +637,13 @@ export function Monitor({ lang }: { lang: Lang }) {
         <div className="maplegend">
           <div className="mk-ramp" aria-hidden="true"><i /><i /><i /><i /><i /></div>
           <p className="mk-obs">{t.keyObs.replace('{frame}', frameLabel)}</p>
+          {frames.length > 1 && (
+            <button className="mk-play" onClick={() => setPlaying((p) => !p)} aria-pressed={playing}>
+              <span aria-hidden="true">{playing ? '❙❙' : '▶'}</span> {playing ? t.pause : t.play}
+            </button>
+          )}
           <p className="mk-cover">{t.keyBasin}</p>
+          <p className="mk-cover">{t.keyDetailed}</p>
           <p className="map-cap">{fcLine}{' '}<span dir="ltr">·</span> {t.basinsAll.replace('{n}', String(BASINS.length)).replace('{k}', String(NAMED_DRAWN))}</p>
           {grid?.stale && (
             <p className="map-cap stale">{t.gridCached.replace('{t}', stamp(grid.v.readAt, lang)).replace('{d}', agoWords(grid.ageMs, lang))}</p>
