@@ -238,3 +238,49 @@ h1{font-size:clamp(38px,5.4vw,68px);line-height:1.08;font-weight:600;letter-spac
 .tapbox .tv small{font-size:10px;color:var(--muted);margin-inline-start:3px}
 .tapbox .ts{font-family:var(--mono);font-size:10px;line-height:1.6;color:var(--muted)}
 .tapbox .tx{background:none;border:0;color:var(--muted);font-size:17px;line-height:1;cursor:pointer;padding:0 2px;align-self:flex-start}
+
+/* The page's own sky. A fixed layer behind everything, painted from the reading the governorate
+   block already fetched: cloud cover, day or night, the precipitation now, the wind, and the day's
+   own sunrise and sunset. Nothing here is drawn from an image file. */
+body{background:transparent}
+.sky{position:fixed;inset:0;z-index:-1;overflow:hidden;pointer-events:none;
+  background:linear-gradient(180deg,var(--sky-a,#0B0A08) 0%,var(--sky-b,#0B0A08) 58%,#0B0A08 100%);
+  transition:background 2s linear}
+.sky-stars{position:absolute;inset:0;opacity:var(--sky-stars,0);transition:opacity 2s;
+  background-image:
+    radial-gradient(1.2px 1.2px at 18% 14%,#ffffffcc 50%,transparent 51%),
+    radial-gradient(1px 1px at 62% 9%,#ffffffaa 50%,transparent 51%),
+    radial-gradient(1.4px 1.4px at 81% 22%,#ffffffbb 50%,transparent 51%),
+    radial-gradient(1px 1px at 34% 27%,#ffffff99 50%,transparent 51%),
+    radial-gradient(1px 1px at 73% 34%,#ffffff88 50%,transparent 51%),
+    radial-gradient(1.2px 1.2px at 8% 33%,#ffffffaa 50%,transparent 51%),
+    radial-gradient(1px 1px at 47% 6%,#ffffff99 50%,transparent 51%),
+    radial-gradient(1px 1px at 91% 11%,#ffffff99 50%,transparent 51%);
+  background-repeat:no-repeat}
+.sky-sun{position:absolute;left:var(--sky-sun-x,50%);top:var(--sky-sun-y,26%);width:190px;height:190px;
+  margin:-95px 0 0 -95px;border-radius:50%;opacity:var(--sky-sun-op,0);
+  background:radial-gradient(circle,
+    hsl(var(--sky-sun-hue,44) 100% var(--sky-sun-light,82%)/.95) 0 14%,
+    hsl(var(--sky-sun-hue,44) 96% 66%/.30) 30%,
+    hsl(var(--sky-sun-hue,44) 90% 60%/.10) 46%,
+    transparent 68%);
+  transition:opacity 1.6s linear,left 2.2s linear,top 2.2s linear}
+.sky-moon{position:absolute;left:var(--sky-moon-x,50%);top:var(--sky-moon-y,26%);width:120px;height:120px;
+  margin:-60px 0 0 -60px;border-radius:50%;opacity:var(--sky-moon-op,0);
+  background:radial-gradient(circle,#f2f5f8f2 0 26%,#cfd9e3aa 34%,#aebecd33 52%,transparent 70%);
+  box-shadow:inset -10px -6px 0 0 #0b0f1a99;
+  transition:opacity 1.6s linear,left 2.2s linear,top 2.2s linear}
+.sky-clouds{position:absolute;inset:0;perspective:700px;opacity:var(--sky-cloud,0);transition:opacity 2s linear}
+.sky-clouds i{position:absolute;display:block;border-radius:50%;filter:blur(7px);
+  background:radial-gradient(ellipse at 50% 50%,#d5dde2b8 0%,#c9d3d95c 45%,#c9d3d900 72%);
+  animation:sky-drift var(--sky-cloud-speed,40s) linear infinite;
+  animation-direction:var(--sky-cloud-anim,normal)}
+.sky-clouds i:nth-child(1){width:64vw;height:20vw;top:2%;left:-70%;transform:translateZ(-320px) scale(1.25)}
+.sky-clouds i:nth-child(2){width:52vw;height:16vw;top:16%;left:-60%;transform:translateZ(-140px);animation-delay:calc(var(--sky-cloud-speed,40s) * -0.35)}
+.sky-clouds i:nth-child(3){width:44vw;height:13vw;top:30%;left:-50%;transform:translateZ(-40px) scale(.9);animation-delay:calc(var(--sky-cloud-speed,40s) * -0.7)}
+@keyframes sky-drift{from{transform:translateX(0) translateZ(-160px)}to{transform:translateX(260vw) translateZ(-160px)}}
+.sky-rain{position:absolute;inset:0;opacity:var(--sky-rain,0);transition:opacity 2s linear;
+  background-image:repeating-linear-gradient(100deg,transparent 0 9px,#bcd6e21f 9px 10px);
+  animation:sky-fall .9s linear infinite}
+@keyframes sky-fall{from{background-position:0 0}to{background-position:-26px 120px}}
+@media (prefers-reduced-motion:reduce){.sky-clouds i,.sky-rain{animation:none}}
