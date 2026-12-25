@@ -1,12 +1,56 @@
+import { useEffect, useState } from 'react'
 import data from './data/transect.json'
-import rainline from './data/rainline.json'
+import baked from './data/rainline.json'
+import { live, requestLive, subscribeLive, type RainPoint } from './lib/live'
 
 type P = { km: number; m: number }
+type Series = { points: RainPoint[]; retrieved: string }
 
 /** A real cross-section: coast at Ras Gharib to the head of its catchment.
  *  Elevation from Open-Meteo's elevation API over Copernicus DEM GLO-90. */
+/** The rain series is the only part of this figure that can age: the ground does not move, the
+ *  rain does. It is fetched from the site's own `rainline.json` after the first paint and replaced
+ *  again by a live reading when the file is more than six hours old, so the chart stops being a
+ *  photograph of one afternoon two days ago. Until something newer answers, the baked series is
+ *  what the chart shows, with the moment it was computed printed under it. */
+function useRainSeries(): Series {
+  const [s, setS] = useState<Series>({ points: (baked as unknown as Series).points, retrieved: (baked as unknown as Series).retrieved })
+  const [liveS, setLive] = useState<RainPoint[] | null>(null)
+  const [liveAt, setLiveAt] = useState<string | null>(null)
+  const [asked, setAsked] = useState(false)
+  useEffect(() => {
+    let alive = true
+    const w = window as unknown as { requestIdleCallback?: (f: () => void, o?: { timeout: number }) => void }
+    const go = () => {
+      fetch('rainline.json', { cache: 'no-store' })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((j: Series | null) => {
+          if (!alive || !j?.points?.length || !j.retrieved) return
+          setS((cur) => (Date.parse(j.retrieved) > Date.parse(cur.retrieved) ? { points: j.points, retrieved: j.retrieved } : cur))
+        })
+        .catch(() => { /* the baked series stays, with its own date under it */ })
+        .finally(() => { if (alive) setAsked(true) })
+    }
+    if (typeof w.requestIdleCallback === 'function') w.requestIdleCallback(go, { timeout: 4000 })
+    else window.setTimeout(go, 1200)
+    const un = subscribeLive(() => {
+      const l = live().rainline
+      if (l) { setLive(l.points); setLiveAt(l.retrieved) }
+    })
+    const l = live().rainline
+    if (l) { setLive(l.points); setLiveAt(l.retrieved) }
+    return () => { alive = false; un() }
+  }, [])
+  // Only after the site's own file has been read: asking the provider on every load because the
+  // bundle carries a two-day-old series would be a request per visitor for nothing.
+  useEffect(() => { if (asked) requestLive('rainline', Date.now() - Date.parse(s.retrieved)) }, [asked, s.retrieved])
+  if (liveS && liveAt && Date.parse(liveAt) > Date.parse(s.retrieved)) return { points: liveS, retrieved: liveAt }
+  return s
+}
+
 export function Transect({ lang }: { lang: 'ar' | 'en' }) {
   const ar = lang === 'ar'
+  const series = useRainSeries()
   const pts: P[] = data.points
   const W = 1200, H = 190, pad = { t: 16, b: 26, l: 34, r: 34 }
   const maxKm = pts[pts.length - 1].km
@@ -66,16 +110,16 @@ export function Transect({ lang }: { lang: 'ar' | 'en' }) {
       <p className="cap-src">{ar
         ? 'المحور الأفقي: المسافة من الساحل بالكيلومتر. المحور الرأسي: ارتفاع الأرض بالمتر. لا مطر على هذا المقطع: المطر يُقرأ من الجدول فوقه.'
         : 'Horizontal axis: distance from the coast in kilometres. Vertical axis: ground elevation in metres. No rain is plotted here; the rain is in the table above.'}</p>
-      <ChangeLine ar={ar} />
-      <p className="cap-src">{ar ? 'قُرئ' : 'read'} {date}</p>
+      <ChangeLine ar={ar} series={series} />
+      <p className="cap-src">{ar ? 'الارتفاع قُرئ' : 'elevation read'} {date}</p>
     </figure>
   )
 }
 
 /** The day the series was computed, on the panel and not only in the data: a reader should never
  *  have to guess whether a change series is current. No stamp, no chart: ChangeLine needs points. */
-function SeriesStamp({ ar }: { ar: boolean }) {
-  const raw = (rainline as { retrieved?: string | null }).retrieved
+function SeriesStamp({ ar, retrieved }: { ar: boolean; retrieved?: string }) {
+  const raw = retrieved
   if (!raw) return null
   const d = new Date(raw)
   const M = ar
@@ -97,8 +141,8 @@ function SeriesStamp({ ar }: { ar: boolean }) {
  *  Both series come from the same hourly grid the ranked table sums, so the two agree by construction
  *  and neither is a forecast dressed as a measurement. When both are zero the chart says so in words
  *  rather than showing an empty box that could be read as missing data. */
-function ChangeLine({ ar }: { ar: boolean }) {
-  const pts = (rainline as { points: { km: number; past: number; next: number }[] }).points
+function ChangeLine({ ar, series }: { ar: boolean; series: Series }) {
+  const pts = series.points
   if (!pts || pts.length < 2) return null
   const W = 1200, H = 150, pad = { t: 14, b: 30, l: 34, r: 34 }
   const maxKm = pts[pts.length - 1].km
@@ -131,7 +175,7 @@ function ChangeLine({ ar }: { ar: boolean }) {
           <text key={t} x={x(t)} y={H - 8} textAnchor={t === 0 ? (ar ? 'end' : 'start') : t === maxKm ? (ar ? 'start' : 'end') : 'middle'} className="tick">{ar ? `${t} كم` : `${t} km`}</text>
         ))}
       </svg>
-      <SeriesStamp ar={ar} />
+      <SeriesStamp ar={ar} retrieved={series.retrieved} />
       <p className="cap-src">{allZero
         ? (ar ? 'تقدير النموذج صفر على كل نقطة من هذا الخط، في الـ24 ساعة الماضية وفي الـ24 القادمة: الخطّان منطبقان على الصفر.' : 'The model estimate is zero at every point on this line, over the past 24 hours and over the next 24: both lines sit on zero.')
         : (ar ? `عند رأس الحوض: ${head.past.toFixed(1)} مم في الـ24 الماضية، و${head.next.toFixed(1)} مم في القادمة.` : `At the catchment head: ${head.past.toFixed(1)} mm in the past 24 hours, ${head.next.toFixed(1)} mm in the next.`)}</p>

@@ -1,12 +1,12 @@
 {
   "source": "Open-Meteo forecast API",
   "dataset": "ICON/GFS best-match grid, hourly precipitation",
-  "retrieved": "2026-12-23T18:08:11.544Z",
+  "retrieved": "2026-12-25T17:22:48.818Z",
   "window": {
-    "pastFrom": "2026-12-22T19:00",
-    "pastTo": "2026-12-23T18:00",
-    "nextFrom": "2026-12-23T19:00",
-    "nextTo": "2026-12-24T18:00"
+    "pastFrom": "2026-12-24T18:00",
+    "pastTo": "2026-12-25T17:00",
+    "nextFrom": "2026-12-25T18:00",
+    "nextTo": "2026-12-26T17:00"
   },
   "from": {
     "lat": 28.3597,

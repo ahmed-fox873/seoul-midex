@@ -1,0 +1,101 @@
+{
+  "source": "Open-Meteo forecast API",
+  "dataset": "ICON/GFS best-match grid, hourly precipitation",
+  "retrieved": "2026-12-25T17:22:48.818Z",
+  "window": {
+    "pastFrom": "2026-12-24T18:00",
+    "pastTo": "2026-12-25T17:00",
+    "nextFrom": "2026-12-25T18:00",
+    "nextTo": "2026-12-26T17:00"
+  },
+  "from": {
+    "lat": 28.3597,
+    "lon": 33.0787
+  },
+  "to": {
+    "lat": 28.05,
+    "lon": 32.55
+  },
+  "points": [
+    {
+      "km": 0,
+      "past": 0,
+      "next": 0
+    },
+    {
+      "km": 4.14,
+      "past": 0,
+      "next": 0
+    },
+    {
+      "km": 8.29,
+      "past": 0,
+      "next": 0
+    },
+    {
+      "km": 12.43,
+      "past": 0,
+      "next": 0
+    },
+    {
+      "km": 16.58,
+      "past": 0,
+      "next": 0
+    },
+    {
+      "km": 20.72,
+      "past": 0,
+      "next": 0
+    },
+    {
+      "km": 24.87,
+      "past": 0,
+      "next": 0
+    },
+    {
+      "km": 29.01,
+      "past": 0,
+      "next": 0
+    },
+    {
+      "km": 33.16,
+      "past": 0,
+      "next": 0
+    },
+    {
+      "km": 37.3,
+      "past": 0,
+      "next": 0
+    },
+    {
+      "km": 41.46,
+      "past": 0,
+      "next": 0
+    },
+    {
+      "km": 45.6,
+      "past": 0,
+      "next": 0
+    },
+    {
+      "km": 49.76,
+      "past": 0,
+      "next": 0
+    },
+    {
+      "km": 53.9,
+      "past": 0,
+      "next": 0
+    },
+    {
+      "km": 58.06,
+      "past": 0,
+      "next": 0
+    },
+    {
+      "km": 62.2,
+      "past": 0,
+      "next": 0
+    }
+  ]
+}
