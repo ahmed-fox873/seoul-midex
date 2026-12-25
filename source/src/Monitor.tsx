@@ -7,6 +7,7 @@ import basinsData from './data/basins-map.json'
 import centres from './data/basin-centres.json'
 import basinNames from './data/basin-names.json'
 import GOVS from './data/govs-points.json'
+import { Sky, useSky } from './Sky'
 import GPM_PALETTE from './data/gpm-palette.json'
 import { fetchCatchmentRain, type Ring, type TownSeries } from './lib/catchment'
 import { fetchForecastGrid, fetchWadiSeries, gridValueAt, fetchPointNow, fetchPointRain, fetchSnapshot, retryFetch, type ForecastGrid, type PointNow, type PointRain, type Reading } from './lib/places'
@@ -142,7 +143,6 @@ const NAMED_DRAWN = [...NAMES.keys()].filter((id) => BASIN_IDS.has(id)).length
  *  pixels, with nothing to override. */
 const GEO_LABELS: { ar: string; en: string; lat: number; lon: number; sea?: boolean }[] = [
   { ar: 'البحر المتوسط', en: 'Mediterranean', lat: 32.05, lon: 29.0, sea: true },
-  { ar: 'فلسطين', en: 'Palestine', lat: 31.52, lon: 34.95 },
   { ar: 'مصر', en: 'Egypt', lat: 25.4, lon: 27.6 },
   { ar: 'سيناء', en: 'Sinai', lat: 29.6, lon: 33.9 },
   { ar: 'البحر الأحمر', en: 'Red Sea', lat: 24.4, lon: 35.75, sea: true },
@@ -444,6 +444,7 @@ export function Monitor({ lang }: { lang: Lang }) {
   // The per-basin batch is the fallback for a build with no field, not a second opinion on every load.
   const basins = useBasinRain(gridState.done && !grid)
   const govs = useGovReadings()
+  useSky()
   const frame = useSatelliteFrame()
   // The animation: the newest frame GIBS actually has, then the five before it at the data's own
   // 30-minute step. Built from the probe's `layer-time-actual`, never from the clock, because the

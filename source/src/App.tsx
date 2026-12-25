@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Monitor } from './Monitor'
+import { Sky } from './Sky'
 import Basin from './Basin'
 import Method from './Method'
 import BasinAny from './BasinAny'
@@ -64,6 +65,8 @@ export default function App() {
   useEffect(() => { window.scrollTo(0, 0) }, [hash])
 
   return (
+    <>
+      <Sky />
     <div className="wrap">
       <header className="masthead">
         <div className="brand"><b>Midex</b><span>Seoul</span></div>
@@ -88,5 +91,6 @@ export default function App() {
       <footer className="foot">
         <a className="meth-link" href="#page=method">{lang === 'ar' ? 'الطريقة والحدود' : 'Method and limits'}</a><span>{t.footR}</span></footer>
     </div>
+    </>
   )
 }

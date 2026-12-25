@@ -13,7 +13,21 @@
 
 export type Pt = { lat: number; lon: number }
 export type PointRain = { past: number; next: number; mean: number }
-export type PointNow = { temp: number; hum: number; wind: number; precip: number; at: string }
+export type PointNow = {
+  temp: number
+  hum: number
+  wind: number
+  precip: number
+  at: string
+  /** Sky fields, used by the page's own weather scene. Null when the provider did not answer. */
+  cloud: number | null
+  isDay: boolean | null
+  dir: number | null
+  code: number | null
+}
+
+/** What the next couple of hours are forecast to bring, so the page can read rainy before it rains. */
+export type Soon = { cloud: number; precip: number; isDay: boolean }
 
 export type WeatherProvider = {
   /** Provider id, shown nowhere but useful in a report or a log. */
@@ -27,7 +41,7 @@ export type WeatherProvider = {
   snapshot(
     pts: Pt[],
     fetchImpl?: typeof fetch,
-  ): Promise<{ rows: { now: PointNow; rain: PointRain }[]; readAt: string; modelTime: string }>
+  ): Promise<{ rows: { now: PointNow; rain: PointRain; soon?: Soon }[]; readAt: string; modelTime: string; sun: { rise: string; set: string } | null }>
 }
 
 const coords = (pts: Pt[]) => ({
@@ -65,7 +79,7 @@ export const openMeteo: WeatherProvider = {
 
   async snapshot(pts, fetchImpl = fetch) {
     const { lat, lon } = coords(pts)
-    const url = `${BASE}?latitude=${lat}&longitude=${lon}&current=temperature_2m,relative_humidity_2m,wind_speed_10m,precipitation&hourly=precipitation&forecast_hours=24&timezone=UTC`
+    const url = `${BASE}?latitude=${lat}&longitude=${lon}&current=temperature_2m,relative_humidity_2m,wind_speed_10m,precipitation,cloud_cover,is_day,wind_direction_10m,weather_code&hourly=precipitation,cloud_cover,is_day&forecast_hours=24&daily=sunrise,sunset&forecast_days=1&timezone=UTC`
     const r = await fetchImpl(url)
     if (!r.ok) throw new Error(`weather provider HTTP ${r.status}`)
     const j = await r.json()
@@ -81,17 +95,34 @@ export const openMeteo: WeatherProvider = {
           wind: o.current.wind_speed_10m,
           precip: o.current.precipitation,
           at: asUtc(o.current.time),
+          cloud: o.current.cloud_cover ?? null,
+          isDay: o.current.is_day === undefined || o.current.is_day === null ? null : o.current.is_day === 1,
+          dir: o.current.wind_direction_10m ?? null,
+          code: o.current.weather_code ?? null,
         },
         rain: { past: 0, next, mean: next / 2 },
+        // The next two hours, from the same response: a scene that only reacts once the rain has
+        // started is late by the time a reader looks at it.
+        soon: {
+          cloud: Math.max(0, ...(o.hourly.cloud_cover ?? []).slice(0, 3).map((v: number | null) => v ?? 0)),
+          precip: Math.max(0, ...(o.hourly.precipitation ?? []).slice(0, 3).map((v: number | null) => v ?? 0)),
+          isDay: ((o.hourly.is_day ?? [1])[0] ?? 1) === 1,
+        },
       }
     })
     const modelTime = asUtc(list[0].hourly.time[0])
-    return { rows, readAt, modelTime }
+    // Sunrise and sunset for the first point, from the same response: the page's sky puts the sun
+    // where the sun actually is, not on an assumed twelve-hour day.
+    const d0 = list[0]?.daily
+    const sun = d0?.sunrise?.[0] && d0?.sunset?.[0]
+      ? { rise: asUtc(d0.sunrise[0]), set: asUtc(d0.sunset[0]) }
+      : null
+    return { rows, readAt, modelTime, sun }
   },
 
   async current(pts, fetchImpl = fetch) {
     const { lat, lon } = coords(pts)
-    const url = `${BASE}?latitude=${lat}&longitude=${lon}&current=temperature_2m,relative_humidity_2m,wind_speed_10m,precipitation&timezone=UTC`
+    const url = `${BASE}?latitude=${lat}&longitude=${lon}&current=temperature_2m,relative_humidity_2m,wind_speed_10m,precipitation,cloud_cover,is_day,wind_direction_10m,weather_code&timezone=UTC`
     const r = await fetchImpl(url)
     if (!r.ok) throw new Error(`weather provider HTTP ${r.status}`)
     const j = await r.json()
@@ -102,6 +133,10 @@ export const openMeteo: WeatherProvider = {
       wind: o.current.wind_speed_10m,
       precip: o.current.precipitation,
       at: asUtc(o.current.time),
+      cloud: o.current.cloud_cover ?? null,
+      isDay: o.current.is_day === undefined || o.current.is_day === null ? null : o.current.is_day === 1,
+      dir: o.current.wind_direction_10m ?? null,
+      code: o.current.weather_code ?? null,
     }))
     return { rows, readAt: new Date().toISOString(), intervalS: list[0]?.current?.interval ?? 900 }
   },
