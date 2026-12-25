@@ -156,12 +156,17 @@ const IMERG_FRAME = (time: string) =>
   `&BBOX=${RAIN_BBOX.join(',')}&WIDTH=1024&HEIGHT=768&TIME=${time}`
 const FRAME_STEP_MS = 30 * 60e3
 const FRAME_COUNT = 6
-/** The frames are one image each over this box, not a tile pyramid. Measured 25 Dec 2026: a 1024x768
+/** The box is deliberately wider than Egypt. At 34.5N the frame cut the rain over the Mediterranean
+ *  at its top edge, which reads as a speckle of rain along a straight line — checked 25 Dec 2026
+ *  against Open-Meteo's past-24-hour field, which puts rain in that same corner of the sea. A frame
+ *  that crops a weather system at its border is a frame that lies about where the rain ends.
+ *
+ *  The frames are one image each over this box, not a tile pyramid. Measured 25 Dec 2026: a 1024x768
  *  GetMap of the whole country is 3-5 kB, where the same frame as tiles was about 30 kB at a phone
  *  viewport and 64 kB on a desktop — the tile pyramid spends its bytes on empty ocean. Six frames
  *  therefore cost about 20 kB in total, which at half a kilobyte per second is forty seconds, and
  *  all six are loaded before the loop starts so a frame can never arrive late and blink. */
-const RAIN_BOUNDS: [[number, number], [number, number]] = [[20.5, 19.5], [39.0, 34.5]]
+const RAIN_BOUNDS: [[number, number], [number, number]] = [[18.5, 17.0], [40.5, 36.0]]
 const mercY = (lat: number) => (Math.log(Math.tan(((90 + lat) * Math.PI) / 360)) / (Math.PI / 180)) * 20037508.34 / 180
 const mercX = (lon: number) => (lon * 20037508.34) / 180
 const RAIN_BBOX = [
@@ -392,7 +397,10 @@ export function Monitor({ lang }: { lang: Lang }) {
         if (wet[frames[end - 1]] === false && frames.slice(0, end - 1).some((x) => wet[x])) end--
         else break
       }
-      if (end < frames.length) setFrames(frames.slice(0, end))
+      if (end < frames.length) {
+        setFrames(frames.slice(0, end))
+        setIdx(end - 1) // the loop now ends at the newest frame that has data
+      }
       setReady(true)
     }
     for (const t of frames) {
