@@ -230,3 +230,11 @@ h1{font-size:clamp(38px,5.4vw,68px);line-height:1.08;font-weight:600;letter-spac
 .raindot{width:0;height:0;overflow:visible}
 .raindot span{display:block;width:max-content;transform:translate(-50%,-50%);font-family:var(--mono);font-size:10px;line-height:1;color:#0B0D0E;background:#F4F1EA;border-radius:9px;padding:2px 5px;box-shadow:0 0 0 2px rgba(11,13,14,.5);white-space:nowrap}
 .raindot span:empty{width:6px;height:6px;padding:0;border-radius:50%}
+/* A dot is a control: a 24px tap target around a 6px dot, and a reading that stays open. */
+.raindot.hit{width:24px;height:24px;margin:-12px 0 0 -12px}
+.raindot.hit span{position:absolute;left:50%;top:50%}
+.tapbox{position:absolute;inset-inline-start:10px;bottom:10px;z-index:650;display:flex;align-items:baseline;gap:10px;background:#0b0a08e6;border:1px solid var(--line);padding:8px 10px;max-width:calc(100% - 20px)}
+.tapbox .tv{font-family:var(--mono);font-size:16px;color:var(--bone);white-space:nowrap}
+.tapbox .tv small{font-size:10px;color:var(--muted);margin-inline-start:3px}
+.tapbox .ts{font-family:var(--mono);font-size:10px;line-height:1.6;color:var(--muted)}
+.tapbox .tx{background:none;border:0;color:var(--muted);font-size:17px;line-height:1;cursor:pointer;padding:0 2px;align-self:flex-start}

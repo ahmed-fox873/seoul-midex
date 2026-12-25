@@ -159,7 +159,8 @@ const COPY = {
     frameAt: 'إطار {t}، {ago}', frameLatest: 'آخر إطار متاح',
     keyBasin: 'حوض: 24 ساعة قادمة · ○ مدينة',
     play: 'حرّك المطر', pause: 'أوقف', framesLoading: 'تحميل صور المطر · {k} من {n}',
-    keyDots: 'النقطة البيضاء: مطر في هذا الإطار · الرقم: ما يسقط الآن بالمليمتر عند النقطة، وتظهر بلا رقم إذا لم تسجّل القراءة مطرًا في اللحظة',
+    keyDots: 'النقطة البيضاء: مطر في هذا الإطار · المسها لترى ما يسقط عندها',
+    dotCell: 'قراءة المزوّد لهذه الخلية',
     mapNote: 'الخريطة: أمطار مرصودة من الأقمار، وأحواض ملوّنة بتوقّع النموذج. لا تُقارن الأرقام رقمًا برقم، ولا يعني بقعة مطر على الصورة أن الرقم بجانبها خطأ: الصورة قمر يرصد سحابة على نحو عشرة كيلومترات في نصف ساعة، والرقم تقدير نموذج لحوض كامل في ساعة؛ أداة مختلفة، وقد يختلفان ولا يكون أيّهما معطوبًا.',
     basinsAll: '{k} باسم على شكلها',
     pastWin: '٢٤ ساعة ماضية', nextWin: '٢٤ ساعة قادمة',
@@ -190,7 +191,8 @@ const COPY = {
     frameAt: 'frame {t}, {ago}', frameLatest: 'latest available frame',
     keyBasin: 'Basin: next 24 h · ○ town',
     play: 'Play the rain', pause: 'Pause', framesLoading: 'Loading the rain frames · {k} of {n}',
-    keyDots: 'White dot: rain in this frame · the number is what is falling there now, in mm, and a dot with no number is a place the reading puts no rain in this quarter hour',
+    keyDots: 'White dot: rain in this frame · tap it to see what is falling there',
+    dotCell: 'provider reading for this cell',
     mapNote: 'Map: rain observed by satellite, and basins coloured by the model forecast. They are not compared number for number, and a rain blob on the picture does not mean the figure beside it is wrong: the picture is a satellite seeing cloud about ten kilometres across, every half hour, and the figure is a model estimate for a whole basin over an hour. Different instruments, and they can differ without either being broken.',
     basinsAll: '{k} named on their shape',
     pastWin: 'past 24 h', nextWin: 'next 24 h',
@@ -423,6 +425,10 @@ export function Monitor({ lang }: { lang: Lang }) {
   // Where it is raining in the frame on screen, and how much. Positions come from the frame's own
   // pixels, which are already on the page: nothing is fetched to place a dot.
   const [dots, setDots] = useState<{ lat: number; lon: number; mm: number | null }[]>([])
+  // A dot is a control, not a label: tapping one opens its reading and it stays open until it is
+  // closed, whatever the frame does. Labels that appeared and vanished on their own were the thing
+  // he asked to remove.
+  const [tap, setTap] = useState<{ lat: number; lon: number; mm: number | null; frame: string | null; near: string | null } | null>(null)
   const dotLayer = useRef<L.LayerGroup | null>(null)
   useEffect(() => {
     if (!frame) return
@@ -546,18 +552,23 @@ export function Monitor({ lang }: { lang: Lang }) {
     const g = dotLayer.current
     g.clearLayers()
     for (const d of dots) {
-      // A dot with "0.0" beside it reads as a contradiction: the satellite says rain, the reading
-      // says none in this quarter hour. The dot keeps its place and loses its number instead.
-      const label = d.mm === null || d.mm < 0.05 ? '' : d.mm >= 10 ? d.mm.toFixed(0) : d.mm.toFixed(1)
-      L.marker([d.lat, d.lon], {
-        icon: L.divIcon({
-          className: 'raindot',
-          html: `<span>${label}</span>`,
-          iconSize: [0, 0],
-        }),
-        interactive: false,
+      const mk = L.marker([d.lat, d.lon], {
+        icon: L.divIcon({ className: 'raindot hit', html: '<span></span>', iconSize: [0, 0] }),
+        interactive: true,
         keyboard: false,
-      }).addTo(g)
+      })
+      mk.on('click', () => {
+        let near: string | null = null
+        let best = Infinity
+        for (const gv of GOVERNORATES) {
+          const dx = (gv.lon - d.lon) * 0.87
+          const dy = gv.lat - d.lat
+          const km = Math.sqrt(dx * dx + dy * dy) * 111
+          if (km < best) { best = km; near = lang === 'ar' ? gv.ar : gv.en }
+        }
+        setTap({ lat: d.lat, lon: d.lon, mm: d.mm, frame: frames[idx] ?? null, near: best <= 250 ? near : null })
+      })
+      mk.addTo(g)
     }
   }, [dots])
 
@@ -891,6 +902,19 @@ export function Monitor({ lang }: { lang: Lang }) {
       <div className="mon-grid">
         <div className="mapwrap">
           <div ref={el} className="map" />
+          {tap && (
+            <div className="tapbox" role="dialog" aria-live="polite">
+              <span className="tv" dir="ltr">{tap.mm === null ? '—' : tap.mm.toFixed(1)}<small> mm</small></span>
+              <span className="ts">
+                <span dir={lang === 'ar' ? 'rtl' : 'ltr'}>{tap.frame ? stamp(tap.frame, lang) : ''}</span>
+                <br />
+                <span dir="ltr">{tap.near ?? `${tap.lat.toFixed(2)}, ${tap.lon.toFixed(2)}`}</span>
+                {' · '}
+                <span dir="rtl">{t.dotCell}</span>
+              </span>
+              <button className="tx" onClick={() => setTap(null)} aria-label={lang === 'ar' ? 'إغلاق' : 'close'}>×</button>
+            </div>
+          )}
         </div>
         <div className="maplegend">
           <p className="mk-obs">{t.keyObs.replace('{frame}', frameLabel)}</p>
@@ -945,7 +969,7 @@ export function Monitor({ lang }: { lang: Lang }) {
             <button className="lang" onClick={rain.retry}>{t.retry}</button>
           </div>
         )}
-        {rain.s === 'ok' && (
+        {rain.s === 'ok' && worst >= 0.5 && (
           <>
             <table className="tbl">
               <thead><tr><th>{t.colTown}</th><th>{t.colRain}</th><th>{t.colLevel}</th><th>{t.colTravel}<small className="thsub">{t.travelPm}</small></th></tr></thead>
