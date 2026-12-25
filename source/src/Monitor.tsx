@@ -150,29 +150,17 @@ const FRAME_PROBE =
  *
  *  Six frames at the data's own 30-minute step: 2.5 hours of cloud movement, no interpolation, and
  *  the frame time printed under the map is the time of the frame being shown. */
-const IMERG_FRAME = (time: string) =>
-  'https://gibs.earthdata.nasa.gov/wms/epsg3857/best/wms.cgi?SERVICE=WMS&REQUEST=GetMap&VERSION=1.1.1' +
-  '&LAYERS=IMERG_Precipitation_Rate_30min&STYLES=&FORMAT=image/png&TRANSPARENT=TRUE&SRS=EPSG:3857' +
-  `&BBOX=${RAIN_BBOX.join(',')}&WIDTH=1024&HEIGHT=768&TIME=${time}`
+const IMERG_TILES = (time: string) =>
+  `https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/IMERG_Precipitation_Rate_30min/default/${time}/GoogleMapsCompatible_Level6/{z}/{y}/{x}.png`
 const FRAME_STEP_MS = 30 * 60e3
-const FRAME_COUNT = 6
-/** The box is deliberately wider than Egypt. At 34.5N the frame cut the rain over the Mediterranean
- *  at its top edge, which reads as a speckle of rain along a straight line — checked 25 Dec 2026
- *  against Open-Meteo's past-24-hour field, which puts rain in that same corner of the sea. A frame
- *  that crops a weather system at its border is a frame that lies about where the rain ends.
- *
- *  The frames are one image each over this box, not a tile pyramid. Measured 25 Dec 2026: a 1024x768
- *  GetMap of the whole country is 3-5 kB, where the same frame as tiles was about 30 kB at a phone
- *  viewport and 64 kB on a desktop — the tile pyramid spends its bytes on empty ocean. Six frames
- *  therefore cost about 20 kB in total, which at half a kilobyte per second is forty seconds, and
- *  all six are loaded before the loop starts so a frame can never arrive late and blink. */
-const RAIN_BOUNDS: [[number, number], [number, number]] = [[18.5, 17.0], [40.5, 36.0]]
-const mercY = (lat: number) => (Math.log(Math.tan(((90 + lat) * Math.PI) / 360)) / (Math.PI / 180)) * 20037508.34 / 180
-const mercX = (lon: number) => (lon * 20037508.34) / 180
-const RAIN_BBOX = [
-  Math.round(mercX(RAIN_BOUNDS[0][0])), Math.round(mercY(RAIN_BOUNDS[0][1])),
-  Math.round(mercX(RAIN_BOUNDS[1][0])), Math.round(mercY(RAIN_BOUNDS[1][1])),
-]
+const FRAME_COUNT = 4
+/** Four frames at the data's own half-hour step: two hours of movement, and every frame is loaded
+ *  before the loop starts so a frame can never arrive late and blink. Measured 25 Dec 2026 on the
+ *  live page: about 30 kB of tiles per frame at a phone viewport and 64 kB at a desktop, so a full
+ *  loop is roughly 120 kB on a phone. A GIBS WMS GetMap of the same frame is 3-5 kB, which is why it
+ *  was tried first, but its zero-rain area comes back as a faint blue wash rather than transparency
+ *  and it painted the whole map blue; the tiles carry real transparency, so the tiles are what the
+ *  map draws. */
 
 /** The live readings the page fetches for itself after the first paint (lib/live.ts). A hook, so a
  *  reading that lands while the page is open replaces the file's numbers without a reload. */
@@ -373,98 +361,44 @@ export function Monitor({ lang }: { lang: Lang }) {
     setPlaying(false)
   }, [frame])
 
-  // Every frame is fetched as an image before the loop is allowed to start. Playing while frames
-  // were still arriving is exactly what he saw: a frame, a gap, another frame. A frame that fails is
-  // counted as settled so one bad image cannot hold the animation hostage.
-  useEffect(() => {
-    if (!frames.length) return
-    let alive = true
-    const wet: Record<string, boolean> = {}
-    let settled = 0
-    const done = (t: string, has: boolean) => {
-      if (!alive) return
-      wet[t] = has
-      settled++
-      setLoadedCount(settled)
-      if (settled < frames.length) return
-      // The newest two frames of a half-hourly product are sometimes published before their
-      // granules are in, and they come back empty while the frame before them has rain (measured
-      // 25 Dec 2026: 09:00-11:30 had 3.5k-5.3k rain pixels, 12:00 and 12:30 had none). A loop that
-      // ends on two blank frames reads as "the rain vanished". Trailing frames with no data at all
-      // are dropped, at most two, and only when an earlier frame has some.
-      let end = frames.length
-      for (let k = 0; k < 2 && end > 2; k++) {
-        if (wet[frames[end - 1]] === false && frames.slice(0, end - 1).some((x) => wet[x])) end--
-        else break
-      }
-      if (end < frames.length) {
-        setFrames(frames.slice(0, end))
-        setIdx(end - 1) // the loop now ends at the newest frame that has data
-      }
-      setReady(true)
-    }
-    for (const t of frames) {
-      const img = new Image()
-      img.crossOrigin = 'anonymous'
-      img.onload = () => {
-        let has = true
-        try {
-          const c = document.createElement('canvas')
-          c.width = 96
-          c.height = 72
-          const ctx = c.getContext('2d')
-          if (ctx) {
-            ctx.drawImage(img, 0, 0, 96, 72)
-            const d = ctx.getImageData(0, 0, 96, 72).data
-            let n = 0
-            for (let i = 3; i < d.length; i += 4) if (d[i] > 40) n++
-            has = n > 0
-          }
-        } catch {
-          has = true // a canvas we cannot read is not evidence of an empty frame
-        }
-        done(t, has)
-      }
-      img.onerror = () => done(t, false)
-      img.src = IMERG_FRAME(t)
-    }
-    return () => { alive = false }
-  }, [frames])
-
-  // One tile layer per frame, added when that frame is shown and taken off when it is not. Nothing
-  // is requested before the first frame is on the map, so a reader who never plays pays for one
-  // frame, and a reader who plays pays for the next frame while looking at the current one.
+  // Every frame's tiles are requested up front, at zero opacity, and the loop is not allowed to
+  // start until each layer reports its tiles in. Playing while frames were still arriving is exactly
+  // what he saw: a frame, a gap, another frame. The layers stay on the map and only their opacity
+  // changes, so after the first load a frame can never blink.
   useEffect(() => {
     const m = map.current
-    if (!m || !frames.length || !ready) return
-    const time = frames[idx]
-    let layer: L.ImageOverlay | undefined = rainLayers.current.get(time)
-    if (!layer) {
-      layer = L.imageOverlay(IMERG_FRAME(time), RAIN_BOUNDS, {
-        opacity: 0.9, pane: 'rain', className: 'imerg', attribution: 'NASA GIBS / GPM IMERG', zIndex: 350,
-      })
-      rainLayers.current.set(time, layer)
+    if (!m || !frames.length) return
+    let alive = true
+    let loaded = 0
+    setReady(false)
+    setLoadedCount(0)
+    for (const t of frames) {
+      let layer = rainLayers.current.get(t)
+      if (!layer) {
+        layer = L.tileLayer(IMERG_TILES(t), {
+          maxZoom: 6, opacity: 0, attribution: 'NASA GIBS / GPM IMERG', className: 'imerg', keepBuffer: 1,
+        })
+        rainLayers.current.set(t, layer)
+        layer.once('load', () => {
+          if (!alive) return
+          loaded++
+          setLoadedCount(loaded)
+          if (loaded >= frames.length) setReady(true)
+        })
+      }
+      if (!m.hasLayer(layer)) layer.addTo(m)
     }
-    const shown = layer
-    rainLayers.current.forEach((l, k) => { if (k !== time && m.hasLayer(l)) m.removeLayer(l) })
-    if (!m.hasLayer(shown)) shown.addTo(m)
-  }, [frames, idx, ready])
+    // A layer whose tiles never settle must not hold the animation hostage for ever.
+    const bail = window.setTimeout(() => { if (alive) setReady(true) }, 15000)
+    return () => { alive = false; window.clearTimeout(bail) }
+  }, [frames])
 
+  // Only the frame on screen is visible.
   useEffect(() => {
-    if (!playing || frames.length < 2) return
-    const id = window.setInterval(() => setIdx((i) => (i + 1) % frames.length), 950)
-    return () => window.clearInterval(id)
-  }, [playing, frames])
-
-  // Play by itself only where the connection can carry it. On a metered or slow phone the control
-  // is there and does nothing until it is pressed: an animation nobody asked for must not spend a
-  // quarter of a megabyte of somebody's data.
-  useEffect(() => {
-    if (autoStarted.current || !ready || frames.length < 2) return
-    autoStarted.current = true
-    const c = (navigator as unknown as { connection?: { saveData?: boolean; effectiveType?: string } }).connection
-    if (!c || (!c.saveData && /4g|3g/.test(c.effectiveType || '4g'))) setPlaying(true)
-  }, [ready, frames])
+    if (!ready) return
+    const cur = frames[idx]
+    rainLayers.current.forEach((l, k) => l.setOpacity(k === cur ? 0.85 : 0))
+  }, [ready, frames, idx])
 
   const shownFrame = frames[idx] || frame
   const frameLabel = shownFrame
@@ -477,7 +411,7 @@ export function Monitor({ lang }: { lang: Lang }) {
   const townLayers = useRef<L.Polygon[]>([])
   const labels = useRef<{ marker: L.Marker; area: number; at: L.LatLng }[]>([])
   const geoLabels = useRef<{ marker: L.Marker; at: L.LatLng }[]>([])
-  const rainLayers = useRef<Map<string, L.ImageOverlay>>(new Map())
+  const rainLayers = useRef<Map<string, L.TileLayer>>(new Map())
 
   // Basins: every one drawn. Colour arrives later, from the forecast.
   useEffect(() => {
@@ -487,8 +421,7 @@ export function Monitor({ lang }: { lang: Lang }) {
     m.fitBounds([[21.9, 24.6], [32.4, 36.4]])
     // A pane of its own, under the basins: the rain is a backdrop, and a backdrop that paints over
     // the basin outlines and their names is not a backdrop.
-    const rainPane = m.getPane('rain') ?? m.createPane('rain')
-    rainPane.style.zIndex = '350'
+
     // A base with no text on it. Every country name a reader sees is one we drew ourselves, so the
     // map cannot print a name the site does not stand behind. Esri's canvas bases bake their labels
     // into the tiles - World_Dark_Gray_Base prints ISRAEL over this exact view - and a tile is
