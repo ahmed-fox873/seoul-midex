@@ -10,6 +10,7 @@ import GOVS from './data/govs-points.json'
 import { fetchCatchmentRain, type Ring, type TownSeries } from './lib/catchment'
 import { fetchForecastGrid, fetchWadiSeries, gridValueAt, fetchPointNow, fetchPointRain, fetchSnapshot, type ForecastGrid, type PointNow, type PointRain, type Reading } from './lib/places'
 import { agoWords, stamp } from './lib/time'
+import { live, requestLive, subscribeLive, type LiveState } from './lib/live'
 
 type Lang = 'ar' | 'en'
 type Town = { hybas_id: number; area_km2: number; ring: Ring }
@@ -76,14 +77,14 @@ const COPY = {
     govLoading: 'جارٍ قراءة المحافظات…',
     govErr: 'تعذّرت قراءة المحافظات الآن، ولا تُعرض أرقام قديمة مكانها.',
     fcUnavailable: 'تعذّرت قراءة التوقّع الآن، ولا تُعرض أرقام مكانه.',
-    gridCached: 'شبكة النموذج من قراءة محفوظة، لا من قراءة الآن · {t} · {d}',
-    cachedMark: 'قراءة محفوظة',
+    gridCached: 'شبكة النموذج من قراءة قديمة، لا من قراءة الآن · {t} · {d}',
+    cachedMark: 'قراءة قديمة',
     fcTitle: 'التوقّع · 24 ساعة قادمة',
     fcDry: 'لا حوض فوق نصف مليمتر من {n} حوضًا · أعلى تراكم {p} مم',
     fcWet: '{k} حوضًا فوق نصف مليمتر من {n} · أعلى تراكم {p} مم',
     wadiTitle: 'الأحواض المفصّلة · خمس مدن ساحلية',
-    wadiSub: 'تراكم 48 ساعة من 30 نقطة داخل كل حوض، وزمن وصول الماء من شكل الحوض.',
-    colTown: 'المدينة', colRain: 'تراكم 48 ساعة', colLevel: 'المستوى', colTravel: 'وصول الماء', travelPm: 'لو أمطرت · ±40٪',
+    wadiSub: 'تراكم 48 ساعة من 30 نقطة على الأقل داخل كل حوض، وزمن وصول الماء من شكل الحوض.',
+    colTown: 'المدينة', colRain: 'متوسط 24+24 ساعة', colLevel: 'المستوى', colTravel: 'وصول الماء', travelPm: 'لو أمطرت · ±40٪',
     quiet: 'هادئ', low: 'منخفض', moderate: 'متوسط', high: 'مرتفع', severe: 'شديد',
     points: 'نقطة', ptsShort: 'نقطة',
     loading: 'جارٍ قراءة المطر…', err: 'تعذّرت القراءة الآن، ولا تُعرض أرقام قديمة مكانها.', retry: 'إعادة المحاولة',
@@ -105,14 +106,14 @@ const COPY = {
     govLoading: 'Reading the governorates…',
     govErr: 'The governorate reading is unavailable, and nothing stale is shown in its place.',
     fcUnavailable: 'The forecast reading is unavailable, and no figure is shown in its place.',
-    gridCached: 'Model grid from a cached reading, not a fresh one · {t} · {d}',
-    cachedMark: 'cached reading',
+    gridCached: 'Model grid from an older reading, not a fresh one · {t} · {d}',
+    cachedMark: 'older reading',
     fcTitle: 'Forecast · next 24 hours',
     fcDry: 'No basin above half a millimetre of {n} · highest {p} mm',
     fcWet: '{k} basins above half a millimetre of {n} · highest {p} mm',
     wadiTitle: 'Detailed basins · five coastal towns',
-    wadiSub: '48-hour total from 30 points inside each basin, and travel time from the basin shape.',
-    colTown: 'Town', colRain: '48-hour total', colLevel: 'Level', colTravel: 'Water arrives', travelPm: 'if it rains · ±40%',
+    wadiSub: '48-hour total from at least 30 points inside each basin, and travel time from the basin shape.',
+    colTown: 'Town', colRain: 'mean of 24 + 24 h', colLevel: 'Level', colTravel: 'Water arrives', travelPm: 'if it rains · ±40%',
     quiet: 'Quiet', low: 'Low', moderate: 'Moderate', high: 'High', severe: 'Severe',
     points: 'points', ptsShort: 'pts',
     loading: 'Reading rainfall…', err: 'This reading is unavailable, and nothing stale is shown in its place.', retry: 'Try again',
@@ -139,6 +140,17 @@ const CACHE_KEY = 'seoul.precip.v2'
 const FRAME_PROBE =
   'https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/IMERG_Precipitation_Rate_30min/default/GoogleMapsCompatible_Level6/5/13/18.png'
 
+/** The live readings the page fetches for itself after the first paint (lib/live.ts). A hook, so a
+ *  reading that lands while the page is open replaces the file's numbers without a reload. */
+function useLive(): LiveState {
+  const [s, set] = useState<LiveState>(live())
+  useEffect(() => {
+    set(live())
+    return subscribeLive(() => set({ ...live() }))
+  }, [])
+  return s
+}
+
 function useSatelliteFrame() {
   const [at, setAt] = useState<string | null>(null)
   useEffect(() => {
@@ -157,22 +169,31 @@ function useSatelliteFrame() {
 /** Every basin's rain, one point per basin at its centre, in one request. 479 points is one call:
  *  measured at 762 kB and 0.26 s on 23 Dec 2026. The five detailed wadis keep their 30-point
  *  sampling below, and the page says which figure is which rather than mixing them silently. */
-function useBasinRain() {
-  const [state, setState] = useState<{ s: 'loading' | 'ok' | 'err'; rows?: PointRain[]; readAt?: string }>({ s: 'loading' })
+function useBasinRain(enabled: boolean) {
+  const [state, setState] = useState<{ s: 'idle' | 'loading' | 'ok' | 'err'; rows?: PointRain[]; readAt?: string }>({ s: 'idle' })
   useEffect(() => {
+    // Only when there is no field to colour from. This one request carries 479 points and about
+    // 400 kB, and it used to run on every load beside a grid file that already answered the same
+    // question in 5 kB. A phone on a slow connection pays for that twice.
+    if (!enabled) return
     let alive = true
+    setState({ s: 'loading' })
     fetchPointRain(CENTRES.map((c) => ({ lat: c.lat, lon: c.lon })))
       .then((r) => { if (alive) setState({ s: 'ok', rows: r.rows, readAt: r.readAt }) })
       .catch(() => { if (alive) setState({ s: 'err' }) })
     return () => { alive = false }
-  }, [])
+  }, [enabled])
   return state
 }
 
 function useForecastGrid() {
-  const [g, setG] = useState<Reading<ForecastGrid> | null>(null)
-  useEffect(() => { let alive = true; fetchForecastGrid().then((x) => { if (alive) setG(x) }); return () => { alive = false } }, [])
-  return g
+  const [s, set] = useState<{ g: Reading<ForecastGrid> | null; done: boolean }>({ g: null, done: false })
+  useEffect(() => {
+    let alive = true
+    fetchForecastGrid().then((x) => { if (alive) set({ g: x, done: true }) }).catch(() => { if (alive) set({ g: null, done: true }) })
+    return () => { alive = false }
+  }, [])
+  return s
 }
 
 export type GovRow = PointNow & { rain: PointRain | null }
@@ -182,7 +203,8 @@ export type GovRow = PointNow & { rain: PointRain | null }
  *  15-minute "now" reading while the map was coloured by the next 24 hours, so a dry row could sit
  *  under a coloured basin and look like a contradiction. */
 function useGovReadings() {
-  const [state, setState] = useState<{ s: 'loading' | 'ok' | 'err'; rows?: (GovRow | null)[]; readAt?: string; intervalS?: number; modelTime?: string; source?: string; stale?: boolean }>({ s: 'loading' })
+  const [state, setState] = useState<{ s: 'loading' | 'ok' | 'err'; rows?: (GovRow | null)[]; readAt?: string; intervalS?: number; modelTime?: string; source?: string; stale?: boolean; live?: boolean }>({ s: 'loading' })
+  const snap = useLive().snapshot
   useEffect(() => {
     let alive = true
     const pts = GOVERNORATES.map((g) => ({ lat: g.lat, lon: g.lon }))
@@ -200,6 +222,8 @@ function useGovReadings() {
           // to be, and the live call is the better answer.
           if (rows.filter(Boolean).length >= GOVERNORATES.length - 2) {
             if (alive) setState({ s: 'ok', rows, readAt: reading.v.readAt, intervalS: 3600, modelTime: reading.v.modelTime, source: reading.v.source, stale: reading.stale })
+            // Older than its window: ask the provider for this same reading, after the paint.
+            requestLive('snapshot', reading.ageMs)
             return
           }
         }
@@ -213,12 +237,24 @@ function useGovReadings() {
       .catch(() => { if (alive) setState({ s: 'err' }) })
     return () => { alive = false }
   }, [])
+  // A reading taken after the file was written wins, and the footer says which one is shown.
+  if (snap && (!state.readAt || Date.parse(snap.readAt) > Date.parse(state.readAt))) {
+    const byId = new Map(snap.points.map((p) => [p.id, p]))
+    const rows = GOVERNORATES.map((g) => {
+      const p = byId.get(g.id)
+      return p ? { ...p.now, rain: p.rain } : null
+    })
+    if (rows.filter(Boolean).length >= GOVERNORATES.length - 2) {
+      return { s: 'ok' as const, rows, readAt: snap.readAt, intervalS: 3600, modelTime: snap.modelTime, source: snap.source, stale: false, live: true }
+    }
+  }
   return state
 }
 
 function useRain(towns: string[]) {
-  const [state, setState] = useState<{ s: 'loading' | 'ok' | 'err'; series?: TownSeries[]; readAt?: string; cached?: boolean }>({ s: 'loading' })
+  const [state, setState] = useState<{ s: 'loading' | 'ok' | 'err'; series?: TownSeries[]; readAt?: string; cached?: boolean; live?: boolean }>({ s: 'loading' })
   const [n, setN] = useState(0)
+  const liveWadi = useLive().wadi
   useEffect(() => {
     let alive = true
     try {
@@ -241,6 +277,7 @@ function useRain(towns: string[]) {
         if (w) {
           setState({ s: 'ok', series: w.v.series, readAt: w.v.readAt, cached: w.stale })
           try { localStorage.setItem(CACHE_KEY, JSON.stringify({ readAt: w.v.readAt, series: w.v.series, towns })) } catch {}
+          requestLive('wadi', w.ageMs)
           return
         }
         return fetchCatchmentRain(towns.map((t) => ({ town: t, ring: TOWNS[t].ring })))
@@ -262,6 +299,9 @@ function useRain(towns: string[]) {
       })
     return () => { alive = false }
   }, [n])
+  if (liveWadi && state.s === 'ok' && (!state.readAt || Date.parse(liveWadi.readAt) > Date.parse(state.readAt))) {
+    return { ...state, series: liveWadi.series, readAt: liveWadi.readAt, cached: false, live: true, retry: () => setN((x) => x + 1) }
+  }
   return { ...state, retry: () => setN((x) => x + 1) }
 }
 
@@ -272,8 +312,10 @@ export function Monitor({ lang }: { lang: Lang }) {
   const t = COPY[lang]
   const names = Object.keys(TOWNS)
   const rain = useRain(names)
-  const basins = useBasinRain()
-  const grid = useForecastGrid()
+  const gridState = useForecastGrid()
+  const grid = gridState.g
+  // The per-basin batch is the fallback for a build with no field, not a second opinion on every load.
+  const basins = useBasinRain(gridState.done && !grid)
   const govs = useGovReadings()
   const frame = useSatelliteFrame()
   const frameLabel = frame
@@ -327,7 +369,9 @@ export function Monitor({ lang }: { lang: Lang }) {
     for (const c of CENTRES) {
       const n = NAMES.get(c.id)
       if (!n) continue
-      const label = lang === 'ar' ? n.ar : n.name
+      // 38 of the 189 names have no Arabic form in GeoNames. A Latin transliteration is a name; the
+      // word "null" printed on a basin is not.
+      const label = (lang === 'ar' ? n.ar || n.name : n.name)
       const marker = L.marker([c.lat, c.lon], {
         icon: L.divIcon({ className: 'basinlabel', html: `<span>${label}</span>`, iconSize: [0, 0] }),
         interactive: false,

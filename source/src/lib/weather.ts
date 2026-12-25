@@ -22,6 +22,12 @@ export type WeatherProvider = {
   hourlyPrecip(pts: Pt[], fetchImpl?: typeof fetch): Promise<{ rows: PointRain[]; readAt: string; modelTime: string }>
   /** The four numbers of the front card for each point, from one request. */
   current(pts: Pt[], fetchImpl?: typeof fetch): Promise<{ rows: PointNow[]; readAt: string; intervalS: number }>
+  /** The four numbers of the front card AND the next-24-hour total for each point, from one
+   *  request. This is the shape the governorate block shows, so a refresh costs one call, not two. */
+  snapshot(
+    pts: Pt[],
+    fetchImpl?: typeof fetch,
+  ): Promise<{ rows: { now: PointNow; rain: PointRain }[]; readAt: string; modelTime: string }>
 }
 
 const coords = (pts: Pt[]) => ({
@@ -55,6 +61,32 @@ export const openMeteo: WeatherProvider = {
       return { past, next, mean: (past + next) / 2 }
     })
     return { rows, readAt: new Date().toISOString(), modelTime: asUtc(times[Math.max(0, idx - 1)]) }
+  },
+
+  async snapshot(pts, fetchImpl = fetch) {
+    const { lat, lon } = coords(pts)
+    const url = `${BASE}?latitude=${lat}&longitude=${lon}&current=temperature_2m,relative_humidity_2m,wind_speed_10m,precipitation&hourly=precipitation&forecast_hours=24&timezone=UTC`
+    const r = await fetchImpl(url)
+    if (!r.ok) throw new Error(`weather provider HTTP ${r.status}`)
+    const j = await r.json()
+    const list = Array.isArray(j) ? j : [j]
+    const readAt = new Date().toISOString()
+    const rows = list.map((o: any) => {
+      const a: number[] = o.hourly.precipitation
+      const next = a.reduce((s: number, v: number | null) => s + (v ?? 0), 0)
+      return {
+        now: {
+          temp: o.current.temperature_2m,
+          hum: o.current.relative_humidity_2m,
+          wind: o.current.wind_speed_10m,
+          precip: o.current.precipitation,
+          at: asUtc(o.current.time),
+        },
+        rain: { past: 0, next, mean: next / 2 },
+      }
+    })
+    const modelTime = asUtc(list[0].hourly.time[0])
+    return { rows, readAt, modelTime }
   },
 
   async current(pts, fetchImpl = fetch) {
