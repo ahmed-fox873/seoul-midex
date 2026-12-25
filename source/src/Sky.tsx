@@ -141,7 +141,34 @@ export function useSky() {
         }
       }
     } catch { /* a corrupt entry is not a reading */ }
+    // The published reading first: it is a real reading with a time on it, so the scene is painted
+    // immediately and never sits on a placeholder while a live call is in flight or being refused.
+    const published = () => fetch('sky.json', { cache: 'no-cache' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j) => {
+        if (!alive || !j?.sky) return false
+        last = {
+          cloud: j.sky.cloud ?? null,
+          precip: j.sky.precip ?? 0,
+          isDay: j.sky.isDay ?? null,
+          temp: j.sky.temp ?? 20,
+          wind: j.sky.wind ?? 10,
+          dir: j.sky.dir ?? null,
+          rise: j.sun?.rise ?? null,
+          set: j.sun?.set ?? null,
+        }
+        if (document.documentElement.dataset.sky !== 'cached' && document.documentElement.dataset.sky !== 'live') {
+          paint(last, Date.now())
+          document.documentElement.dataset.sky = 'published'
+        }
+        return true
+      })
+      .catch(() => false)
+
     const read = () => {
+      published().then((ok) => {
+        if (!ok) return
+      })
       provider
         .snapshot([SKY_POINT], retryFetch())
         .then((r) => {
@@ -151,7 +178,6 @@ export function useSky() {
           setErr(false)
           applySky({
             cloud: row.soon ? Math.max(row.now.cloud ?? 0, row.soon.cloud) : row.now.cloud,
-            // A forecast of rain inside two hours leans the sky that way before the first drop.
             precip: Math.max(row.now.precip ?? 0, (row.soon?.precip ?? 0) * 0.6),
             isDay: row.now.isDay ?? row.soon?.isDay ?? null,
             temp: row.now.temp,

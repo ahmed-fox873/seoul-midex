@@ -945,13 +945,13 @@ export function Monitor({ lang }: { lang: Lang }) {
 
   // One row per governorate, in the order the file lists them. A governorate the reading does not
   // cover keeps its row and prints a dash: a name missing from a list of 27 looks like a mistake.
-  type GovLine = { g: Gov; mm: number | null; win: 'next' | 'now' | null; temp?: number; hum?: number; wind?: number }
+  type GovLine = { g: Gov; mm: number | null; win: 'next' | 'now' | null; temp?: number; hum?: number; wind?: number; prob?: number | null }
   const govLines: GovLine[] = GOVERNORATES.map((g, i) => {
     const r = govs.rows?.[i]
     if (!r) return { g, mm: null, win: null }
     const gv = grid ? gridValueAt(grid.v, g.lat, g.lon) : null
     const mm = gv ?? (r.rain ? r.rain.next : r.precip)
-    return { g, mm, win: r.rain ? 'next' : 'now', temp: r.temp, hum: r.hum, wind: r.wind }
+    return { g, mm, win: r.rain ? 'next' : 'now', temp: r.temp, hum: r.hum, wind: r.wind, prob: r.rain?.prob ?? null }
   })
   const govSorted = govLines.slice().sort((a, b) => ((b.mm ?? -1) - (a.mm ?? -1))
     || (lang === 'ar' ? a.g.ar.localeCompare(b.g.ar, 'ar') : a.g.en.localeCompare(b.g.en)))
@@ -1016,7 +1016,7 @@ export function Monitor({ lang }: { lang: Lang }) {
                   <span className="gname">{lang === 'ar' ? r.g.ar : r.g.en}</span>
                   <span className="grain" dir="ltr">{r.mm === null || r.win === null
                     ? '—'
-                    : <>{r.mm.toFixed(1)}<small> mm · {r.win === 'next' ? t.win24 : t.winNow}</small></>}</span>
+                    : <>{r.mm.toFixed(1)}<small> mm{r.prob !== null && r.prob !== undefined && r.prob > 0 ? ` · ${Math.round(r.prob)}${lang === 'ar' ? '٪' : '%'}` : ''} · {r.win === 'next' ? t.win24 : t.winNow}</small></>}</span>
                   <span className="grest" dir="ltr">{r.temp === undefined || r.hum === undefined || r.wind === undefined
                     ? '—'
                     : `${r.temp.toFixed(1)}° · ${Math.round(r.hum)}% · ${Math.round(r.wind)} km/h`}</span>

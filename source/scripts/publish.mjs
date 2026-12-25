@@ -29,7 +29,13 @@ for (const m of html.matchAll(/(?:src|href)="(?!https?:|data:|#|\/\/)([^"]+)"/g)
 for (const m of html.matchAll(/url\(['"]?([^'")]+\.woff2)['"]?\)/g)) refs.add(m[1])
 // Files the page fetches at runtime rather than references in markup: the per-basin facts are
 // loaded only when a basin route opens, so they stay out of the page's own weight.
-const EXTRA = [{ path: 'basin-facts.json', local: 'src/data/basin-facts.json' }]
+const EXTRA = [
+  { path: 'basin-facts.json', local: 'src/data/basin-facts.json' },
+  // The sky's own reading, published like the other readings: when the provider refuses a visitor,
+  // the scene shows this one with its age instead of going blank.
+  { path: 'sky.json', local: 'public/sky.json' },
+  { path: 'weather.json', local: 'public/weather.json' },
+]
 // The per-basin outlines: 20 shards, fetched one at a time only when a basin page opens.
 for (const f of fs.readdirSync('public/basin-outlines')) {
   if (f.endsWith('.json')) EXTRA.push({ path: `basin-outlines/${f}`, local: `public/basin-outlines/${f}` })
