@@ -1,1 +1,1665 @@
-[{"id":1070000010,"name":"Suez","ar":"السويس","dist_km":39.8,"via":"inside"},{"id":1070000100,"name":"‘Ezbet Hanna Ṣâlih el-Baḥarîya","ar":"‘Ezbet Hanna Ṣâlih el-Baḥarîya","dist_km":4.1,"via":"inside"},{"id":1070000110,"name":"Al ‘Ayn as Sukhnah","ar":"Al ‘Ayn as Sukhnah","dist_km":28.3,"via":"inside","shared":true},{"id":1070000160,"name":"Zaafarana","ar":"Zaafarana","dist_km":62.3,"via":"inside","shared":true},{"id":1070000340,"name":"Ras Gharib","ar":"Ras Gharib","dist_km":21.9,"via":"inside","shared":true},{"id":1070000390,"name":"Ra’s Shuqayr","ar":"رأس شقير","dist_km":31.0,"via":"near"},{"id":1070000420,"name":"Al Jimshah aş Şaghīrah","ar":"الجمشة الصغيرة","dist_km":20.4,"via":"inside"},{"id":1070000490,"name":"Ad Dahhār","ar":"Ad Dahhār","dist_km":27.1,"via":"near"},{"id":1070000500,"name":"Hurghada","ar":"الغردقة","dist_km":10.8,"via":"inside"},{"id":1070000790,"name":"Masākin al ‘Āshir min Ramaḑān","ar":"مساكن العاشر من رمضان","dist_km":31.6,"via":"inside"},{"id":1070000800,"name":"Al Quşayr","ar":"القصير","dist_km":62.3,"via":"inside"},{"id":1070001080,"name":"Sīdī Şaqr","ar":"سيدي صقر","dist_km":17.7,"via":"inside"},{"id":1070001090,"name":"Abū Ghuşūn","ar":"أبو الغصون","dist_km":23.8,"via":"inside"},{"id":1070001370,"name":"Shalateen","ar":"الشلاتين","dist_km":31.8,"via":"inside"},{"id":1070001520,"name":"Hala'ib","ar":"Hala'ib","dist_km":8.1,"via":"inside"},{"id":1070033400,"name":"As Sallūm","ar":"السلوم","dist_km":103.6,"via":"inside"},{"id":1070033630,"name":"Byut Fadit","ar":"Byut Fadit","dist_km":26.9,"via":"inside"},{"id":1070033640,"name":"Sīdī Barānī","ar":"سيدى برانى","dist_km":25.6,"via":"inside"},{"id":1070033670,"name":"Kafrat Ḩamdān","ar":"كفرة حمدان","dist_km":38.6,"via":"inside"},{"id":1070033680,"name":"An-Najaylah","ar":"النجيلة","dist_km":29.5,"via":"inside"},{"id":1070034030,"name":"Ḩijjāj al ‘Uqaybah","ar":"حجاج العقيبة","dist_km":37.3,"via":"inside"},{"id":1070034040,"name":"El Dabaa","ar":"الضبعة","dist_km":37.3,"via":"inside"},{"id":1070034170,"name":"Al Jāmi‘ah","ar":"الجامعة","dist_km":0.2,"via":"inside"},{"id":1070034190,"name":"An Nūbārīyah","ar":"النوبارية","dist_km":16.4,"via":"inside"},{"id":1070034200,"name":"Alexandria","ar":"yەskەndەryە","dist_km":7.0,"via":"near"},{"id":1070034210,"name":"Abū Ḩummuş","ar":"أبو حمص","dist_km":3.0,"via":"inside"},{"id":1070034220,"name":"Abū Qīr","ar":"أبو قير","dist_km":6.7,"via":"inside"},{"id":1070034230,"name":"Naj‘ az Zaghabāt","ar":"نجع الزغبات","dist_km":1.8,"via":"inside"},{"id":1070034240,"name":"Idkū","ar":"إدكو","dist_km":6.2,"via":"inside"},{"id":1070034260,"name":"Shubrākhīt","ar":"شبراخيت","dist_km":4.8,"via":"inside"},{"id":1070034270,"name":"‘Izbat Sakrān","ar":"عزبة سكران","dist_km":0.9,"via":"inside"},{"id":1070034290,"name":"Qillīn","ar":"قلين","dist_km":4.9,"via":"inside"},{"id":1070034300,"name":"Al Burj","ar":"البرج","dist_km":23.3,"via":"inside"},{"id":1070034390,"name":"Al Maḩallah al Kubrá","ar":"المحلة الكبرى","dist_km":12.7,"via":"inside"},{"id":1070034400,"name":"Dumyāţ al Jadīdah","ar":"دمياط الجديدة","dist_km":8.7,"via":"inside"},{"id":1070034430,"name":"Aga","ar":"أجا","dist_km":10.1,"via":"inside"},{"id":1070034440,"name":"Shaṭa","ar":"Shaṭa","dist_km":9.4,"via":"inside"},{"id":1070034470,"name":"At Tall al Kabīr","ar":"التل الكبير","dist_km":3.7,"via":"inside"},{"id":1070034480,"name":"Masākin Minţaqat Amal al Jabal","ar":"مساكن أمل الجبل","dist_km":0.3,"via":"inside"},{"id":1070041180,"name":"Sīwah","ar":"واحة سيوة","dist_km":91.4,"via":"inside"},{"id":1070041190,"name":"Būr Sa‘īd","ar":"بور سعيد","dist_km":4.6,"via":"near"},{"id":1070042060,"name":"Al Khārjah","ar":"الخارجة","dist_km":2.3,"via":"inside"},{"id":1070042830,"name":"‘Izbat Ţulayţilah","ar":"‘Izbat Ţulayţilah","dist_km":26.7,"via":"inside"},{"id":1070043560,"name":"Ibshawāy","ar":"إبشواي","dist_km":12.0,"via":"inside"},{"id":1070044050,"name":"Al Kawāmil Qiblī","ar":"Al Kawāmil Qiblī","dist_km":24.6,"via":"inside"},{"id":1070044550,"name":"Kafr Manşūr","ar":"Kafr Manşūr","dist_km":24.8,"via":"inside"},{"id":1070045280,"name":"Al Ḩayz al Baḩrī","ar":"الحيز البحري","dist_km":33.2,"via":"inside"},{"id":1070046070,"name":"Mūţ","ar":"Mūţ","dist_km":12.3,"via":"inside"},{"id":1070046260,"name":"El-Kawâmil Qibli","ar":"El-Kawâmil Qibli","dist_km":54.3,"via":"inside"},{"id":1070048530,"name":"Madīnat Wādī an Naţrūn","ar":"مدينة وادي النطرون","dist_km":28.4,"via":"inside"},{"id":1070048600,"name":"Al Bawīţī","ar":"الباويطى","dist_km":1.0,"via":"inside"},{"id":1070049220,"name":"Qārah","ar":"قارة","dist_km":11.7,"via":"inside"},{"id":1070051340,"name":"Banī Idrīs","ar":"Banī Idrīs","dist_km":24.5,"via":"near"},{"id":1070051510,"name":"Naj‘ ar Rubay‘āt","ar":"Naj‘ ar Rubay‘āt","dist_km":24.7,"via":"near"},{"id":1070053720,"name":"El Hamra","ar":"El Hamra","dist_km":20.5,"via":"inside"},{"id":1070054080,"name":"Naj‘ Muhanná Jum‘ah","ar":"نجع مهنى جمعة","dist_km":34.1,"via":"near"},{"id":1070054920,"name":"Al Amal Numrah Thamāniyah","ar":"الأمل نمرة ثمانية","dist_km":29.6,"via":"near"},{"id":1070056950,"name":"Al Qūşīyah","ar":"القوصية","dist_km":27.0,"via":"near"},{"id":1070057310,"name":"Tunaydah","ar":"Tunaydah","dist_km":33.5,"via":"near"},{"id":1070059030,"name":"Dār as Salām","ar":"Dār as Salām","dist_km":33.9,"via":"near"},{"id":1070060390,"name":"El-Zuwak el-Sharqîya","ar":"El-Zuwak el-Sharqîya","dist_km":29.9,"via":"near"},{"id":1070061750,"name":"‘Izbat ‘Alī Khlīfah","ar":"‘Izbat ‘Alī Khlīfah","dist_km":23.5,"via":"near"},{"id":1070063400,"name":"Qufādah","ar":"Qufādah","dist_km":2.7,"via":"inside"},{"id":1070064250,"name":"‘Izbat al Khamsīn","ar":"‘Izbat al Khamsīn","dist_km":1.1,"via":"inside"},{"id":1070149780,"name":"Madīnat as Sādāt","ar":"Madīnat as Sādāt","dist_km":14.3,"via":"inside"},{"id":1070149880,"name":"Ḩalwān","ar":"حلوان","dist_km":1.3,"via":"inside"},{"id":1070163440,"name":"Shalane","ar":"Shalane","dist_km":18.8,"via":"near"},{"id":1070178870,"name":"Al ‘Idwah","ar":"العدوة","dist_km":27.1,"via":"inside"},{"id":1070179020,"name":"Būsh","ar":"ناصر-بوش سابقا","dist_km":21.7,"via":"inside"},{"id":1070190710,"name":"Umm as Sās","ar":"Umm as Sās","dist_km":28.2,"via":"inside"},{"id":1070190820,"name":"Bibā","ar":"ببا","dist_km":9.1,"via":"inside"},{"id":1070196050,"name":"Banī Mazār","ar":"بني مزار","dist_km":12.2,"via":"inside"},{"id":1070196060,"name":"Al Fānit","ar":"الفانت","dist_km":35.2,"via":"inside"},{"id":1070204020,"name":"Abū Qurqāş","ar":"أبو قرقاص","dist_km":8.6,"via":"inside"},{"id":1070204030,"name":"Maţāy","ar":"مطاي","dist_km":9.8,"via":"near"},{"id":1070223230,"name":"Al Kawāmil","ar":"Al Kawāmil","dist_km":14.9,"via":"inside"},{"id":1070223350,"name":"Manfalūţ","ar":"منفلوط","dist_km":6.0,"via":"inside"},{"id":1070236490,"name":"Qaşr al Farāfirah","ar":"Qaşr al Farāfirah","dist_km":26.2,"via":"near"},{"id":1070236590,"name":"Marākib Sāq","ar":"Marākib Sāq","dist_km":25.7,"via":"inside"},{"id":1070236720,"name":"As Sāḩil","ar":"الساحل","dist_km":7.3,"via":"inside"},{"id":1070240030,"name":"Al Ghanāyim","ar":"الغنايم","dist_km":17.4,"via":"inside"},{"id":1070240110,"name":"Ţimā","ar":"طما","dist_km":7.0,"via":"inside"},{"id":1070243790,"name":"‘Izbat Sālim","ar":"عزبة سالم","dist_km":34.5,"via":"inside"},{"id":1070244060,"name":"Juhaynah","ar":"جهينة","dist_km":6.3,"via":"inside"},{"id":1070248580,"name":"Ghuzza","ar":"Ghuzza","dist_km":10.7,"via":"inside"},{"id":1070252790,"name":"Al Minshāh","ar":"المنشاة","dist_km":12.8,"via":"inside"},{"id":1070252990,"name":"Bayt Dāwūd Sahl","ar":"بية داود سهل","dist_km":77.1,"via":"inside"},{"id":1070260990,"name":"Naj‘ Māzin Qiblī al Jisr","ar":"نجع مازن قبلي الجسر","dist_km":55.9,"via":"inside"},{"id":1070261110,"name":"Al Balyanā","ar":"البلينا","dist_km":16.3,"via":"inside"},{"id":1070263770,"name":"Naj‘ ‘Arab aş Şabḩah","ar":"نجع عرب الصبحة","dist_km":36.1,"via":"inside"},{"id":1070263780,"name":"Nag Hammâdi","ar":"نجع حمادى","dist_km":13.5,"via":"inside"},{"id":1070264230,"name":"Nag‘ Beni Birza","ar":"Nag‘ Beni Birza","dist_km":0.5,"via":"inside"},{"id":1070264430,"name":"Farshūţ","ar":"فرشوط","dist_km":44.8,"via":"inside"},{"id":1070264770,"name":"Qina","ar":"استان قنا","dist_km":25.0,"via":"inside"},{"id":1070264990,"name":"‘Izbat Jibrīl","ar":"عزبة جبريل","dist_km":9.3,"via":"inside"},{"id":1070268280,"name":"Nag‘ el-Bat-ha","ar":"Nag‘ el-Bat-ha","dist_km":22.7,"via":"inside"},{"id":1070268290,"name":"Dishnā","ar":"دشنا","dist_km":1.8,"via":"inside"},{"id":1070269940,"name":"Esna","ar":"إسنا","dist_km":19.4,"via":"inside"},{"id":1070269950,"name":"Al Laqīţah","ar":"اللّقِيَطة","dist_km":29.5,"via":"inside"},{"id":1070291790,"name":"Naj‘ al Ḩāmī","ar":"نجع الحامي","dist_km":61.4,"via":"inside"},{"id":1070291800,"name":"Al Başalīyah Baḩrī","ar":"Al Başalīyah Baḩrī","dist_km":15.5,"via":"inside"},{"id":1070296840,"name":"Ar Radīsīyah Qiblī","ar":"Ar Radīsīyah Qiblī","dist_km":18.2,"via":"inside"},{"id":1070296850,"name":"Barrâmîya","ar":"Barrâmîya","dist_km":31.0,"via":"inside"},{"id":1070302410,"name":"Al Maks al Baḩrī","ar":"Al Maks al Baḩrī","dist_km":45.7,"via":"inside"},{"id":1070303480,"name":"‘Izbat ‘Ayn Barqas","ar":"عزبة عين برقس","dist_km":3.7,"via":"near"},{"id":1070304290,"name":"‘Izbat ‘Ayn al Qaşr","ar":"عزبة عين القصر","dist_km":26.5,"via":"inside"},{"id":1070304300,"name":"‘Izbat Dūsh","ar":"عزبة دوش","dist_km":10.8,"via":"inside"},{"id":1070308210,"name":"Iqlīt","ar":"Iqlīt","dist_km":1.4,"via":"inside"},{"id":1070308220,"name":"Qaryat al Fayşalīyah","ar":"قرية الفَيْصليّة","dist_km":38.1,"via":"inside"},{"id":1070312490,"name":"Kom Ombo","ar":"Kom Ombo","dist_km":14.0,"via":"inside"},{"id":1070312580,"name":"Darāw","ar":"Darāw","dist_km":17.3,"via":"inside"},{"id":1070312590,"name":"Arminna","ar":"Arminna","dist_km":23.5,"via":"inside"},{"id":1070318860,"name":"Sīdī Aḩmad","ar":"سيدي أحمد","dist_km":25.8,"via":"inside"},{"id":1070318890,"name":"Nag‘ el-Fuqâhi","ar":"Nag‘ el-Fuqâhi","dist_km":22.4,"via":"inside"},{"id":1070319000,"name":"Aswān","ar":"أسوان","dist_km":10.4,"via":"inside"},{"id":1070328100,"name":"Naj‘ Rizq Allāh","ar":"Naj‘ Rizq Allāh","dist_km":9.8,"via":"inside"},{"id":1070332000,"name":"Naj‘ Qirţāsī","ar":"Naj‘ Qirţāsī","dist_km":13.9,"via":"inside"},{"id":1070337810,"name":"Qirshah","ar":"Qirshah","dist_km":8.7,"via":"inside"},{"id":1070349490,"name":"Al Maḑīq","ar":"Al Maḑīq","dist_km":6.6,"via":"inside"},{"id":1070366200,"name":"Qattah","ar":"Qattah","dist_km":3.9,"via":"inside"},{"id":1070367630,"name":"Akalee Kiyoonoo","ar":"Akalee Kiyoonoo","dist_km":17.9,"via":"inside"},{"id":1070367900,"name":"Tūshkah Gharb","ar":"Tūshkah Gharb","dist_km":31.3,"via":"inside"},{"id":1070370970,"name":"Abu Simbel","ar":"أبو سمبل","dist_km":12.2,"via":"inside"},{"id":1070376020,"name":"Naj‘ Kibdī","ar":"Naj‘ Kibdī","dist_km":20.9,"via":"inside"},{"id":9000000010,"name":"Wādī al ‘Arīsh","ar":"وادي العريش","dist_km":23.6,"via":"wadi","geonames_id":"360180","fcode":"WAD"},{"id":9000000020,"name":"Wādī al-Masak","ar":null,"dist_km":12.1,"via":"wadi","geonames_id":"414096","fcode":"WAD"},{"id":9000000030,"name":"Būr Fu’ād","ar":"بور فؤاد","dist_km":33.9,"via":"near","geonames_id":"9075170","fcode":"PPL","shared":true},{"id":9000000040,"name":"Wādī Abū Khushayb","ar":null,"dist_km":19.6,"via":"wadi","geonames_id":"362450","fcode":"WAD"},{"id":9000000050,"name":"Wādī Manhī","ar":null,"dist_km":19.6,"via":"wadi","geonames_id":"442982","fcode":"WAD"},{"id":9000000060,"name":"Wādī Hadāhid","ar":null,"dist_km":15.7,"via":"wadi","geonames_id":"356439","fcode":"WAD"},{"id":9000000070,"name":"Wādī Sūmār","ar":null,"dist_km":18.1,"via":"wadi","geonames_id":"347758","fcode":"WAD"},{"id":9000000080,"name":"Būr Fu’ād","ar":"بور فؤاد","dist_km":33.8,"via":"near","geonames_id":"9075170","fcode":"PPL","shared":true},{"id":9000000090,"name":"Wādī Witr","ar":null,"dist_km":7.6,"via":"wadi","geonames_id":"346271","fcode":"WAD"},{"id":9000000100,"name":"Bi’r al ‘Abd","ar":"بئر العبد","dist_km":12.7,"via":"inside","geonames_id":"410142","fcode":"PPLA2","shared":true},{"id":9000000110,"name":"Wādī Umm Rākah","ar":null,"dist_km":4.8,"via":"wadi","geonames_id":"442955","fcode":"WAD"},{"id":9000000120,"name":"Wādī Gharandal","ar":"وادى غرندل","dist_km":17.5,"via":"wadi","geonames_id":"356694","fcode":"WAD"},{"id":9000000130,"name":"Ash Shaykh Zuwayd","ar":"الشيخ زويد","dist_km":51.1,"via":"inside","geonames_id":"353471","fcode":"PPLA2"},{"id":9000000140,"name":"Wādī Şifrī","ar":"وادي صفري","dist_km":8.1,"via":"wadi","geonames_id":"442856","fcode":"WAD"},{"id":9000000150,"name":"Wādī Sudr","ar":null,"dist_km":12.8,"via":"wadi","geonames_id":"347815","fcode":"WAD"},{"id":9000000160,"name":"Wâdi el-Lagama","ar":null,"dist_km":36.6,"via":"wadi","geonames_id":"353354","fcode":"WAD"},{"id":9000000170,"name":"Wādī as Sakriyāt","ar":null,"dist_km":27.5,"via":"wadi","geonames_id":"349798","fcode":"WAD"},{"id":9000000180,"name":"Bi’r al ‘Abd","ar":"بئر العبد","dist_km":26.1,"via":"near","geonames_id":"410142","fcode":"PPLA2","shared":true},{"id":9000000190,"name":"Wādī Umm ‘Adawī","ar":null,"dist_km":3.6,"via":"wadi","geonames_id":"347077","fcode":"WAD"},{"id":9000000200,"name":"Wādī Ţayyibah","ar":"وادي طيبة","dist_km":8.5,"via":"wadi","geonames_id":"347381","fcode":"WAD"},{"id":9000000210,"name":"Wādī Kuḩlī","ar":null,"dist_km":14.0,"via":"wadi","geonames_id":"353433","fcode":"WAD"},{"id":9000000220,"name":"Bi’r al ‘Abd","ar":"بئر العبد","dist_km":13.9,"via":"near","geonames_id":"410142","fcode":"PPLA2","shared":true},{"id":9000000230,"name":"Wādī Abū Jurf","ar":null,"dist_km":12.2,"via":"wadi","geonames_id":"442975","fcode":"WAD"},{"id":9000000240,"name":"Arīsh","ar":"العريش","dist_km":34.4,"via":"near","geonames_id":"361546","fcode":"PPLA","shared":true},{"id":9000000250,"name":"Wādī Budr","ar":null,"dist_km":37.5,"via":"wadi","geonames_id":"6413180","fcode":"WAD"},{"id":9000000260,"name":"Wadi al Akhdar","ar":null,"dist_km":34.9,"via":"wadi","geonames_id":"449799","fcode":"WAD"},{"id":9000000270,"name":"Wādī Wusayţ","ar":null,"dist_km":2.2,"via":"wadi","geonames_id":"346260","fcode":"WAD"},{"id":9000000280,"name":"Wādī al Ma‘īn","ar":null,"dist_km":23.1,"via":"wadi","geonames_id":"6412835","fcode":"WAD"},{"id":9000000290,"name":"Arīsh","ar":"العريش","dist_km":12.9,"via":"near","geonames_id":"361546","fcode":"PPLA","shared":true},{"id":9000000300,"name":"Rawḑ al Marāḩah","ar":null,"dist_km":9.8,"via":"wadi","geonames_id":"352777","fcode":"WAD"},{"id":9000000310,"name":"Wādī Umm Ḩammāţah","ar":null,"dist_km":21.9,"via":"wadi","geonames_id":"6412756","fcode":"WAD"},{"id":9000000320,"name":"Wādī al Khubūbah","ar":"وادي الخبوبة","dist_km":29.8,"via":"wadi","geonames_id":"353791","fcode":"WAD"},{"id":9000000330,"name":"Ras Gharib","ar":null,"dist_km":14.7,"via":"near","geonames_id":"350207","fcode":"PPL","shared":true},{"id":9000000340,"name":"Wādī al Thāl","ar":"وادي الثال","dist_km":34.3,"via":"wadi","geonames_id":"347360","fcode":"WAD"},{"id":9000000350,"name":"Wādī ‘Āţ ash Sharqī","ar":null,"dist_km":6.5,"via":"wadi","geonames_id":"359758","fcode":"WAD"},{"id":9000000360,"name":"Wādī Imlāḩah","ar":null,"dist_km":12.8,"via":"wadi","geonames_id":"355542","fcode":"WAD"},{"id":9000000370,"name":"Wādī Umm Qatiya","ar":null,"dist_km":11.4,"via":"wadi","geonames_id":"346712","fcode":"WAD"},{"id":9000000380,"name":"Wādī Murākh","ar":null,"dist_km":8.2,"via":"wadi","geonames_id":"352086","fcode":"WAD"},{"id":9000000390,"name":"Wādī Mablaj","ar":null,"dist_km":13.2,"via":"wadi","geonames_id":"353247","fcode":"WAD"},{"id":9000000400,"name":"Bi’r al ‘Abd","ar":"بئر العبد","dist_km":19.3,"via":"near","geonames_id":"410142","fcode":"PPLA2","shared":true},{"id":9000000410,"name":"Bi’r al ‘Abd","ar":"بئر العبد","dist_km":15.1,"via":"near","geonames_id":"410142","fcode":"PPLA2","shared":true},{"id":9000000420,"name":"Wādī Abū Ḩijār","ar":null,"dist_km":19.4,"via":"wadi","geonames_id":"6412760","fcode":"WAD"},{"id":9000000430,"name":"Bi’r al ‘Abd","ar":"بئر العبد","dist_km":12.6,"via":"near","geonames_id":"410142","fcode":"PPLA2","shared":true},{"id":9000000440,"name":"Wādī Mikaymin","ar":null,"dist_km":15.9,"via":"wadi","geonames_id":"414064","fcode":"WAD"},{"id":9000000450,"name":"Al ‘Ayn as Sukhnah","ar":null,"dist_km":21.0,"via":"near","geonames_id":"359541","fcode":"PPL","shared":true},{"id":9000000460,"name":"Ras Gharib","ar":null,"dist_km":26.9,"via":"near","geonames_id":"350207","fcode":"PPL","shared":true},{"id":9000000470,"name":"Arīsh","ar":"العريش","dist_km":26.0,"via":"near","geonames_id":"361546","fcode":"PPLA","shared":true},{"id":9000000480,"name":"Wādī Latihi","ar":null,"dist_km":6.5,"via":"wadi","geonames_id":"353312","fcode":"WAD"},{"id":9000000490,"name":"Wādī Umm Alaqah","ar":null,"dist_km":10.4,"via":"wadi","geonames_id":"6413143","fcode":"WAD"},{"id":9000000500,"name":"El-Tor","ar":"الطور","dist_km":21.5,"via":"near","geonames_id":"359678","fcode":"PPLA","shared":true},{"id":9000000510,"name":"Wādī al Qabīlah","ar":null,"dist_km":1.7,"via":"wadi","geonames_id":"362986","fcode":"WAD"},{"id":9000000520,"name":"El-Tor","ar":"الطور","dist_km":16.4,"via":"near","geonames_id":"359678","fcode":"PPLA","shared":true},{"id":9000000530,"name":"Wādī ‘Umayyid","ar":"وادي عميد","dist_km":13.8,"via":"wadi","geonames_id":"347109","fcode":"WAD"},{"id":9000000540,"name":"Al Jubayl","ar":null,"dist_km":30.6,"via":"near","geonames_id":"355005","fcode":"PPL"},{"id":9000000550,"name":"El-Tor","ar":"الطور","dist_km":21.5,"via":"near","geonames_id":"359678","fcode":"PPLA","shared":true},{"id":9000000560,"name":"Wâdi Tha‘albi","ar":null,"dist_km":11.1,"via":"wadi","geonames_id":"347367","fcode":"WAD"},{"id":9000000570,"name":"Wādī Nij‘a al-Ghiḑā","ar":null,"dist_km":0.6,"via":"wadi","geonames_id":"6413379","fcode":"WAD"},{"id":9000000580,"name":"Wādī Ḩabīq","ar":"وادي حبيق","dist_km":1.3,"via":"wadi","geonames_id":"356447","fcode":"WAD"},{"id":9000000590,"name":"Wādī Hadamīyah","ar":null,"dist_km":0.5,"via":"wadi","geonames_id":"356434","fcode":"WAD"},{"id":9000000600,"name":"Zaafarana","ar":null,"dist_km":27.9,"via":"near","geonames_id":"346201","fcode":"PPL","shared":true},{"id":9000000610,"name":"Wādī al Māliḩah al Mu‘tarishah","ar":"وادي المالحة المعترشة","dist_km":8.0,"via":"wadi","geonames_id":"352982","fcode":"WAD"},{"id":9000000620,"name":"Sharm el-Sheikh","ar":"شرم الشيخ","dist_km":0.8,"via":"inside","geonames_id":"349340","fcode":"PPL"},{"id":9000000630,"name":"Wâdî Umm Sidd","ar":null,"dist_km":9.1,"via":"wadi","geonames_id":"346623","fcode":"WAD"},{"id":9000000640,"name":"Nuwaybi‘a","ar":"نويبع","dist_km":10.9,"via":"near","geonames_id":"350893","fcode":"PPL"},{"id":9000000650,"name":"Ḩayy Furayḩ Abū Nawfal","ar":"حي فريح ابو نوفل","dist_km":67.5,"via":"inside","geonames_id":"8623009","fcode":"PPLX"}]
+[
+ {
+  "id": 1070000010,
+  "name": "Suez",
+  "ar": "السويس",
+  "dist_km": 39.8,
+  "via": "inside",
+  "ar_src": "geonames"
+ },
+ {
+  "id": 1070000100,
+  "name": "‘Ezbet Hanna Ṣâlih el-Baḥarîya",
+  "ar": "عزبة حنا صالح البحرية",
+  "dist_km": 4.1,
+  "via": "inside",
+  "ar_src": "known"
+ },
+ {
+  "id": 1070000110,
+  "name": "Al ‘Ayn as Sukhnah",
+  "ar": "العين السخنة",
+  "dist_km": 28.3,
+  "via": "inside",
+  "shared": true,
+  "ar_src": "known"
+ },
+ {
+  "id": 1070000160,
+  "name": "Zaafarana",
+  "ar": "الزعفرانة",
+  "dist_km": 62.3,
+  "via": "inside",
+  "shared": true,
+  "ar_src": "known"
+ },
+ {
+  "id": 1070000340,
+  "name": "Ras Gharib",
+  "ar": "رأس غارب",
+  "dist_km": 21.9,
+  "via": "inside",
+  "shared": true,
+  "ar_src": "known"
+ },
+ {
+  "id": 1070000390,
+  "name": "Ra’s Shuqayr",
+  "ar": "رأس شقير",
+  "dist_km": 31.0,
+  "via": "near",
+  "ar_src": "geonames"
+ },
+ {
+  "id": 1070000420,
+  "name": "Al Jimshah aş Şaghīrah",
+  "ar": "الجمشة الصغيرة",
+  "dist_km": 20.4,
+  "via": "inside",
+  "ar_src": "geonames"
+ },
+ {
+  "id": 1070000490,
+  "name": "Ad Dahhār",
+  "ar": "الدهار",
+  "dist_km": 27.1,
+  "via": "near",
+  "ar_src": "known"
+ },
+ {
+  "id": 1070000500,
+  "name": "Hurghada",
+  "ar": "الغردقة",
+  "dist_km": 10.8,
+  "via": "inside",
+  "ar_src": "geonames"
+ },
+ {
+  "id": 1070000790,
+  "name": "Masākin al ‘Āshir min Ramaḑān",
+  "ar": "مساكن العاشر من رمضان",
+  "dist_km": 31.6,
+  "via": "inside",
+  "ar_src": "geonames"
+ },
+ {
+  "id": 1070000800,
+  "name": "Al Quşayr",
+  "ar": "القصير",
+  "dist_km": 62.3,
+  "via": "inside",
+  "ar_src": "geonames"
+ },
+ {
+  "id": 1070001080,
+  "name": "Sīdī Şaqr",
+  "ar": "سيدي صقر",
+  "dist_km": 17.7,
+  "via": "inside",
+  "ar_src": "geonames"
+ },
+ {
+  "id": 1070001090,
+  "name": "Abū Ghuşūn",
+  "ar": "أبو الغصون",
+  "dist_km": 23.8,
+  "via": "inside",
+  "ar_src": "geonames"
+ },
+ {
+  "id": 1070001370,
+  "name": "Shalateen",
+  "ar": "الشلاتين",
+  "dist_km": 31.8,
+  "via": "inside",
+  "ar_src": "geonames"
+ },
+ {
+  "id": 1070001520,
+  "name": "Hala'ib",
+  "ar": "حلايب",
+  "dist_km": 8.1,
+  "via": "inside",
+  "ar_src": "known"
+ },
+ {
+  "id": 1070033400,
+  "name": "As Sallūm",
+  "ar": "السلوم",
+  "dist_km": 103.6,
+  "via": "inside",
+  "ar_src": "geonames"
+ },
+ {
+  "id": 1070033630,
+  "name": "Byut Fadit",
+  "ar": "بيوت فديت",
+  "dist_km": 26.9,
+  "via": "inside",
+  "ar_src": "translit"
+ },
+ {
+  "id": 1070033640,
+  "name": "Sīdī Barānī",
+  "ar": "سيدى برانى",
+  "dist_km": 25.6,
+  "via": "inside",
+  "ar_src": "geonames"
+ },
+ {
+  "id": 1070033670,
+  "name": "Kafrat Ḩamdān",
+  "ar": "كفرة حمدان",
+  "dist_km": 38.6,
+  "via": "inside",
+  "ar_src": "geonames"
+ },
+ {
+  "id": 1070033680,
+  "name": "An-Najaylah",
+  "ar": "النجيلة",
+  "dist_km": 29.5,
+  "via": "inside",
+  "ar_src": "geonames"
+ },
+ {
+  "id": 1070034030,
+  "name": "Ḩijjāj al ‘Uqaybah",
+  "ar": "حجاج العقيبة",
+  "dist_km": 37.3,
+  "via": "inside",
+  "ar_src": "geonames"
+ },
+ {
+  "id": 1070034040,
+  "name": "El Dabaa",
+  "ar": "الضبعة",
+  "dist_km": 37.3,
+  "via": "inside",
+  "ar_src": "geonames"
+ },
+ {
+  "id": 1070034170,
+  "name": "Al Jāmi‘ah",
+  "ar": "الجامعة",
+  "dist_km": 0.2,
+  "via": "inside",
+  "ar_src": "geonames"
+ },
+ {
+  "id": 1070034190,
+  "name": "An Nūbārīyah",
+  "ar": "النوبارية",
+  "dist_km": 16.4,
+  "via": "inside",
+  "ar_src": "geonames"
+ },
+ {
+  "id": 1070034200,
+  "name": "Alexandria",
+  "ar": "الإسكندرية",
+  "dist_km": 7.0,
+  "via": "near",
+  "ar_src": "known"
+ },
+ {
+  "id": 1070034210,
+  "name": "Abū Ḩummuş",
+  "ar": "أبو حمص",
+  "dist_km": 3.0,
+  "via": "inside",
+  "ar_src": "geonames"
+ },
+ {
+  "id": 1070034220,
+  "name": "Abū Qīr",
+  "ar": "أبو قير",
+  "dist_km": 6.7,
+  "via": "inside",
+  "ar_src": "geonames"
+ },
+ {
+  "id": 1070034230,
+  "name": "Naj‘ az Zaghabāt",
+  "ar": "نجع الزغبات",
+  "dist_km": 1.8,
+  "via": "inside",
+  "ar_src": "geonames"
+ },
+ {
+  "id": 1070034240,
+  "name": "Idkū",
+  "ar": "إدكو",
+  "dist_km": 6.2,
+  "via": "inside",
+  "ar_src": "geonames"
+ },
+ {
+  "id": 1070034260,
+  "name": "Shubrākhīt",
+  "ar": "شبراخيت",
+  "dist_km": 4.8,
+  "via": "inside",
+  "ar_src": "geonames"
+ },
+ {
+  "id": 1070034270,
+  "name": "‘Izbat Sakrān",
+  "ar": "عزبة سكران",
+  "dist_km": 0.9,
+  "via": "inside",
+  "ar_src": "geonames"
+ },
+ {
+  "id": 1070034290,
+  "name": "Qillīn",
+  "ar": "قلين",
+  "dist_km": 4.9,
+  "via": "inside",
+  "ar_src": "geonames"
+ },
+ {
+  "id": 1070034300,
+  "name": "Al Burj",
+  "ar": "البرج",
+  "dist_km": 23.3,
+  "via": "inside",
+  "ar_src": "geonames"
+ },
+ {
+  "id": 1070034390,
+  "name": "Al Maḩallah al Kubrá",
+  "ar": "المحلة الكبرى",
+  "dist_km": 12.7,
+  "via": "inside",
+  "ar_src": "geonames"
+ },
+ {
+  "id": 1070034400,
+  "name": "Dumyāţ al Jadīdah",
+  "ar": "دمياط الجديدة",
+  "dist_km": 8.7,
+  "via": "inside",
+  "ar_src": "geonames"
+ },
+ {
+  "id": 1070034430,
+  "name": "Aga",
+  "ar": "أجا",
+  "dist_km": 10.1,
+  "via": "inside",
+  "ar_src": "geonames"
+ },
+ {
+  "id": 1070034440,
+  "name": "Shaṭa",
+  "ar": "شطا",
+  "dist_km": 9.4,
+  "via": "inside",
+  "ar_src": "translit"
+ },
+ {
+  "id": 1070034470,
+  "name": "At Tall al Kabīr",
+  "ar": "التل الكبير",
+  "dist_km": 3.7,
+  "via": "inside",
+  "ar_src": "geonames"
+ },
+ {
+  "id": 1070034480,
+  "name": "Masākin Minţaqat Amal al Jabal",
+  "ar": "مساكن أمل الجبل",
+  "dist_km": 0.3,
+  "via": "inside",
+  "ar_src": "geonames"
+ },
+ {
+  "id": 1070041180,
+  "name": "Sīwah",
+  "ar": "واحة سيوة",
+  "dist_km": 91.4,
+  "via": "inside",
+  "ar_src": "geonames"
+ },
+ {
+  "id": 1070041190,
+  "name": "Būr Sa‘īd",
+  "ar": "بور سعيد",
+  "dist_km": 4.6,
+  "via": "near",
+  "ar_src": "geonames"
+ },
+ {
+  "id": 1070042060,
+  "name": "Al Khārjah",
+  "ar": "الخارجة",
+  "dist_km": 2.3,
+  "via": "inside",
+  "ar_src": "geonames"
+ },
+ {
+  "id": 1070042830,
+  "name": "‘Izbat Ţulayţilah",
+  "ar": "عزبة طليطلة",
+  "dist_km": 26.7,
+  "via": "inside",
+  "ar_src": "translit"
+ },
+ {
+  "id": 1070043560,
+  "name": "Ibshawāy",
+  "ar": "إبشواي",
+  "dist_km": 12.0,
+  "via": "inside",
+  "ar_src": "geonames"
+ },
+ {
+  "id": 1070044050,
+  "name": "Al Kawāmil Qiblī",
+  "ar": "الكوامل قبلي",
+  "dist_km": 24.6,
+  "via": "inside",
+  "ar_src": "known"
+ },
+ {
+  "id": 1070044550,
+  "name": "Kafr Manşūr",
+  "ar": "كفر منصور",
+  "dist_km": 24.8,
+  "via": "inside",
+  "ar_src": "known"
+ },
+ {
+  "id": 1070045280,
+  "name": "Al Ḩayz al Baḩrī",
+  "ar": "الحيز البحري",
+  "dist_km": 33.2,
+  "via": "inside",
+  "ar_src": "geonames"
+ },
+ {
+  "id": 1070046070,
+  "name": "Mūţ",
+  "ar": "موط",
+  "dist_km": 12.3,
+  "via": "inside",
+  "ar_src": "known"
+ },
+ {
+  "id": 1070046260,
+  "name": "El-Kawâmil Qibli",
+  "ar": "الكوامل قبلي",
+  "dist_km": 54.3,
+  "via": "inside",
+  "ar_src": "known"
+ },
+ {
+  "id": 1070048530,
+  "name": "Madīnat Wādī an Naţrūn",
+  "ar": "مدينة وادي النطرون",
+  "dist_km": 28.4,
+  "via": "inside",
+  "ar_src": "geonames"
+ },
+ {
+  "id": 1070048600,
+  "name": "Al Bawīţī",
+  "ar": "الباويطى",
+  "dist_km": 1.0,
+  "via": "inside",
+  "ar_src": "geonames"
+ },
+ {
+  "id": 1070049220,
+  "name": "Qārah",
+  "ar": "قارة",
+  "dist_km": 11.7,
+  "via": "inside",
+  "ar_src": "geonames"
+ },
+ {
+  "id": 1070051340,
+  "name": "Banī Idrīs",
+  "ar": "بني إدريس",
+  "dist_km": 24.5,
+  "via": "near",
+  "ar_src": "known"
+ },
+ {
+  "id": 1070051510,
+  "name": "Naj‘ ar Rubay‘āt",
+  "ar": "نجع الربيعات",
+  "dist_km": 24.7,
+  "via": "near",
+  "ar_src": "translit"
+ },
+ {
+  "id": 1070053720,
+  "name": "El Hamra",
+  "ar": "الحمرا",
+  "dist_km": 20.5,
+  "via": "inside",
+  "ar_src": "translit"
+ },
+ {
+  "id": 1070054080,
+  "name": "Naj‘ Muhanná Jum‘ah",
+  "ar": "نجع مهنى جمعة",
+  "dist_km": 34.1,
+  "via": "near",
+  "ar_src": "geonames"
+ },
+ {
+  "id": 1070054920,
+  "name": "Al Amal Numrah Thamāniyah",
+  "ar": "الأمل نمرة ثمانية",
+  "dist_km": 29.6,
+  "via": "near",
+  "ar_src": "geonames"
+ },
+ {
+  "id": 1070056950,
+  "name": "Al Qūşīyah",
+  "ar": "القوصية",
+  "dist_km": 27.0,
+  "via": "near",
+  "ar_src": "geonames"
+ },
+ {
+  "id": 1070057310,
+  "name": "Tunaydah",
+  "ar": "تنيدة",
+  "dist_km": 33.5,
+  "via": "near",
+  "ar_src": "translit"
+ },
+ {
+  "id": 1070059030,
+  "name": "Dār as Salām",
+  "ar": "دار السلام",
+  "dist_km": 33.9,
+  "via": "near",
+  "ar_src": "known"
+ },
+ {
+  "id": 1070060390,
+  "name": "El-Zuwak el-Sharqîya",
+  "ar": "الزوك الشرقية",
+  "dist_km": 29.9,
+  "via": "near",
+  "ar_src": "translit"
+ },
+ {
+  "id": 1070061750,
+  "name": "‘Izbat ‘Alī Khlīfah",
+  "ar": "عزبة علي خليفة",
+  "dist_km": 23.5,
+  "via": "near",
+  "ar_src": "known"
+ },
+ {
+  "id": 1070063400,
+  "name": "Qufādah",
+  "ar": "قفادة",
+  "dist_km": 2.7,
+  "via": "inside",
+  "ar_src": "translit"
+ },
+ {
+  "id": 1070064250,
+  "name": "‘Izbat al Khamsīn",
+  "ar": "عزبة الخمسين",
+  "dist_km": 1.1,
+  "via": "inside",
+  "ar_src": "known"
+ },
+ {
+  "id": 1070149780,
+  "name": "Madīnat as Sādāt",
+  "ar": "مدينة السادات",
+  "dist_km": 14.3,
+  "via": "inside",
+  "ar_src": "known"
+ },
+ {
+  "id": 1070149880,
+  "name": "Ḩalwān",
+  "ar": "حلوان",
+  "dist_km": 1.3,
+  "via": "inside",
+  "ar_src": "geonames"
+ },
+ {
+  "id": 1070163440,
+  "name": "Shalane",
+  "ar": "شلان",
+  "dist_km": 18.8,
+  "via": "near",
+  "ar_src": "translit"
+ },
+ {
+  "id": 1070178870,
+  "name": "Al ‘Idwah",
+  "ar": "العدوة",
+  "dist_km": 27.1,
+  "via": "inside",
+  "ar_src": "geonames"
+ },
+ {
+  "id": 1070179020,
+  "name": "Būsh",
+  "ar": "ناصر-بوش سابقا",
+  "dist_km": 21.7,
+  "via": "inside",
+  "ar_src": "geonames"
+ },
+ {
+  "id": 1070190710,
+  "name": "Umm as Sās",
+  "ar": "أم ساس",
+  "dist_km": 28.2,
+  "via": "inside",
+  "ar_src": "translit"
+ },
+ {
+  "id": 1070190820,
+  "name": "Bibā",
+  "ar": "ببا",
+  "dist_km": 9.1,
+  "via": "inside",
+  "ar_src": "geonames"
+ },
+ {
+  "id": 1070196050,
+  "name": "Banī Mazār",
+  "ar": "بني مزار",
+  "dist_km": 12.2,
+  "via": "inside",
+  "ar_src": "geonames"
+ },
+ {
+  "id": 1070196060,
+  "name": "Al Fānit",
+  "ar": "الفانت",
+  "dist_km": 35.2,
+  "via": "inside",
+  "ar_src": "geonames"
+ },
+ {
+  "id": 1070204020,
+  "name": "Abū Qurqāş",
+  "ar": "أبو قرقاص",
+  "dist_km": 8.6,
+  "via": "inside",
+  "ar_src": "geonames"
+ },
+ {
+  "id": 1070204030,
+  "name": "Maţāy",
+  "ar": "مطاي",
+  "dist_km": 9.8,
+  "via": "near",
+  "ar_src": "geonames"
+ },
+ {
+  "id": 1070223230,
+  "name": "Al Kawāmil",
+  "ar": "الكوامل",
+  "dist_km": 14.9,
+  "via": "inside",
+  "ar_src": "known"
+ },
+ {
+  "id": 1070223350,
+  "name": "Manfalūţ",
+  "ar": "منفلوط",
+  "dist_km": 6.0,
+  "via": "inside",
+  "ar_src": "geonames"
+ },
+ {
+  "id": 1070236490,
+  "name": "Qaşr al Farāfirah",
+  "ar": "قصر الفرافرة",
+  "dist_km": 26.2,
+  "via": "near",
+  "ar_src": "known"
+ },
+ {
+  "id": 1070236590,
+  "name": "Marākib Sāq",
+  "ar": "مراكب ساق",
+  "dist_km": 25.7,
+  "via": "inside",
+  "ar_src": "translit"
+ },
+ {
+  "id": 1070236720,
+  "name": "As Sāḩil",
+  "ar": "الساحل",
+  "dist_km": 7.3,
+  "via": "inside",
+  "ar_src": "geonames"
+ },
+ {
+  "id": 1070240030,
+  "name": "Al Ghanāyim",
+  "ar": "الغنايم",
+  "dist_km": 17.4,
+  "via": "inside",
+  "ar_src": "geonames"
+ },
+ {
+  "id": 1070240110,
+  "name": "Ţimā",
+  "ar": "طما",
+  "dist_km": 7.0,
+  "via": "inside",
+  "ar_src": "geonames"
+ },
+ {
+  "id": 1070243790,
+  "name": "‘Izbat Sālim",
+  "ar": "عزبة سالم",
+  "dist_km": 34.5,
+  "via": "inside",
+  "ar_src": "geonames"
+ },
+ {
+  "id": 1070244060,
+  "name": "Juhaynah",
+  "ar": "جهينة",
+  "dist_km": 6.3,
+  "via": "inside",
+  "ar_src": "geonames"
+ },
+ {
+  "id": 1070248580,
+  "name": "Ghuzza",
+  "ar": "غزة",
+  "dist_km": 10.7,
+  "via": "inside",
+  "ar_src": "translit"
+ },
+ {
+  "id": 1070252790,
+  "name": "Al Minshāh",
+  "ar": "المنشاة",
+  "dist_km": 12.8,
+  "via": "inside",
+  "ar_src": "geonames"
+ },
+ {
+  "id": 1070252990,
+  "name": "Bayt Dāwūd Sahl",
+  "ar": "بية داود سهل",
+  "dist_km": 77.1,
+  "via": "inside",
+  "ar_src": "geonames"
+ },
+ {
+  "id": 1070260990,
+  "name": "Naj‘ Māzin Qiblī al Jisr",
+  "ar": "نجع مازن قبلي الجسر",
+  "dist_km": 55.9,
+  "via": "inside",
+  "ar_src": "geonames"
+ },
+ {
+  "id": 1070261110,
+  "name": "Al Balyanā",
+  "ar": "البلينا",
+  "dist_km": 16.3,
+  "via": "inside",
+  "ar_src": "geonames"
+ },
+ {
+  "id": 1070263770,
+  "name": "Naj‘ ‘Arab aş Şabḩah",
+  "ar": "نجع عرب الصبحة",
+  "dist_km": 36.1,
+  "via": "inside",
+  "ar_src": "geonames"
+ },
+ {
+  "id": 1070263780,
+  "name": "Nag Hammâdi",
+  "ar": "نجع حمادى",
+  "dist_km": 13.5,
+  "via": "inside",
+  "ar_src": "geonames"
+ },
+ {
+  "id": 1070264230,
+  "name": "Nag‘ Beni Birza",
+  "ar": "نجع بني برزة",
+  "dist_km": 0.5,
+  "via": "inside",
+  "ar_src": "translit"
+ },
+ {
+  "id": 1070264430,
+  "name": "Farshūţ",
+  "ar": "فرشوط",
+  "dist_km": 44.8,
+  "via": "inside",
+  "ar_src": "geonames"
+ },
+ {
+  "id": 1070264770,
+  "name": "Qina",
+  "ar": "استان قنا",
+  "dist_km": 25.0,
+  "via": "inside",
+  "ar_src": "geonames"
+ },
+ {
+  "id": 1070264990,
+  "name": "‘Izbat Jibrīl",
+  "ar": "عزبة جبريل",
+  "dist_km": 9.3,
+  "via": "inside",
+  "ar_src": "geonames"
+ },
+ {
+  "id": 1070268280,
+  "name": "Nag‘ el-Bat-ha",
+  "ar": "نجع البطحا",
+  "dist_km": 22.7,
+  "via": "inside",
+  "ar_src": "translit"
+ },
+ {
+  "id": 1070268290,
+  "name": "Dishnā",
+  "ar": "دشنا",
+  "dist_km": 1.8,
+  "via": "inside",
+  "ar_src": "geonames"
+ },
+ {
+  "id": 1070269940,
+  "name": "Esna",
+  "ar": "إسنا",
+  "dist_km": 19.4,
+  "via": "inside",
+  "ar_src": "geonames"
+ },
+ {
+  "id": 1070269950,
+  "name": "Al Laqīţah",
+  "ar": "اللّقِيَطة",
+  "dist_km": 29.5,
+  "via": "inside",
+  "ar_src": "geonames"
+ },
+ {
+  "id": 1070291790,
+  "name": "Naj‘ al Ḩāmī",
+  "ar": "نجع الحامي",
+  "dist_km": 61.4,
+  "via": "inside",
+  "ar_src": "geonames"
+ },
+ {
+  "id": 1070291800,
+  "name": "Al Başalīyah Baḩrī",
+  "ar": "البصلية بحري",
+  "dist_km": 15.5,
+  "via": "inside",
+  "ar_src": "translit"
+ },
+ {
+  "id": 1070296840,
+  "name": "Ar Radīsīyah Qiblī",
+  "ar": "الرديسية قبلي",
+  "dist_km": 18.2,
+  "via": "inside",
+  "ar_src": "known"
+ },
+ {
+  "id": 1070296850,
+  "name": "Barrâmîya",
+  "ar": "برامية",
+  "dist_km": 31.0,
+  "via": "inside",
+  "ar_src": "translit"
+ },
+ {
+  "id": 1070302410,
+  "name": "Al Maks al Baḩrī",
+  "ar": "المكس البحري",
+  "dist_km": 45.7,
+  "via": "inside",
+  "ar_src": "known"
+ },
+ {
+  "id": 1070303480,
+  "name": "‘Izbat ‘Ayn Barqas",
+  "ar": "عزبة عين برقس",
+  "dist_km": 3.7,
+  "via": "near",
+  "ar_src": "geonames"
+ },
+ {
+  "id": 1070304290,
+  "name": "‘Izbat ‘Ayn al Qaşr",
+  "ar": "عزبة عين القصر",
+  "dist_km": 26.5,
+  "via": "inside",
+  "ar_src": "geonames"
+ },
+ {
+  "id": 1070304300,
+  "name": "‘Izbat Dūsh",
+  "ar": "عزبة دوش",
+  "dist_km": 10.8,
+  "via": "inside",
+  "ar_src": "geonames"
+ },
+ {
+  "id": 1070308210,
+  "name": "Iqlīt",
+  "ar": "إقليت",
+  "dist_km": 1.4,
+  "via": "inside",
+  "ar_src": "known"
+ },
+ {
+  "id": 1070308220,
+  "name": "Qaryat al Fayşalīyah",
+  "ar": "قرية الفَيْصليّة",
+  "dist_km": 38.1,
+  "via": "inside",
+  "ar_src": "geonames"
+ },
+ {
+  "id": 1070312490,
+  "name": "Kom Ombo",
+  "ar": "كوم أمبو",
+  "dist_km": 14.0,
+  "via": "inside",
+  "ar_src": "known"
+ },
+ {
+  "id": 1070312580,
+  "name": "Darāw",
+  "ar": "دراو",
+  "dist_km": 17.3,
+  "via": "inside",
+  "ar_src": "known"
+ },
+ {
+  "id": 1070312590,
+  "name": "Arminna",
+  "ar": "أرمنة",
+  "dist_km": 23.5,
+  "via": "inside",
+  "ar_src": "known"
+ },
+ {
+  "id": 1070318860,
+  "name": "Sīdī Aḩmad",
+  "ar": "سيدي أحمد",
+  "dist_km": 25.8,
+  "via": "inside",
+  "ar_src": "geonames"
+ },
+ {
+  "id": 1070318890,
+  "name": "Nag‘ el-Fuqâhi",
+  "ar": "نجع الفقاهي",
+  "dist_km": 22.4,
+  "via": "inside",
+  "ar_src": "translit"
+ },
+ {
+  "id": 1070319000,
+  "name": "Aswān",
+  "ar": "أسوان",
+  "dist_km": 10.4,
+  "via": "inside",
+  "ar_src": "geonames"
+ },
+ {
+  "id": 1070328100,
+  "name": "Naj‘ Rizq Allāh",
+  "ar": "نجع رزق الله",
+  "dist_km": 9.8,
+  "via": "inside",
+  "ar_src": "known"
+ },
+ {
+  "id": 1070332000,
+  "name": "Naj‘ Qirţāsī",
+  "ar": "نجع قرطاسي",
+  "dist_km": 13.9,
+  "via": "inside",
+  "ar_src": "translit"
+ },
+ {
+  "id": 1070337810,
+  "name": "Qirshah",
+  "ar": "قرشة",
+  "dist_km": 8.7,
+  "via": "inside",
+  "ar_src": "translit"
+ },
+ {
+  "id": 1070349490,
+  "name": "Al Maḑīq",
+  "ar": "المضيق",
+  "dist_km": 6.6,
+  "via": "inside",
+  "ar_src": "known"
+ },
+ {
+  "id": 1070366200,
+  "name": "Qattah",
+  "ar": "قطة",
+  "dist_km": 3.9,
+  "via": "inside",
+  "ar_src": "translit"
+ },
+ {
+  "id": 1070367630,
+  "name": "Akalee Kiyoonoo",
+  "ar": "أكلي كيونو",
+  "dist_km": 17.9,
+  "via": "inside",
+  "ar_src": "translit"
+ },
+ {
+  "id": 1070367900,
+  "name": "Tūshkah Gharb",
+  "ar": "توشكى غرب",
+  "dist_km": 31.3,
+  "via": "inside",
+  "ar_src": "known"
+ },
+ {
+  "id": 1070370970,
+  "name": "Abu Simbel",
+  "ar": "أبو سمبل",
+  "dist_km": 12.2,
+  "via": "inside",
+  "ar_src": "geonames"
+ },
+ {
+  "id": 1070376020,
+  "name": "Naj‘ Kibdī",
+  "ar": "نجع كبدي",
+  "dist_km": 20.9,
+  "via": "inside",
+  "ar_src": "translit"
+ },
+ {
+  "id": 9000000010,
+  "name": "Wādī al ‘Arīsh",
+  "ar": "وادي العريش",
+  "dist_km": 23.6,
+  "via": "wadi",
+  "geonames_id": "360180",
+  "fcode": "WAD",
+  "ar_src": "geonames"
+ },
+ {
+  "id": 9000000020,
+  "name": "Wādī al-Masak",
+  "ar": "وادي المسك",
+  "dist_km": 12.1,
+  "via": "wadi",
+  "geonames_id": "414096",
+  "fcode": "WAD",
+  "ar_src": "translit"
+ },
+ {
+  "id": 9000000030,
+  "name": "Būr Fu’ād",
+  "ar": "بور فؤاد",
+  "dist_km": 33.9,
+  "via": "near",
+  "geonames_id": "9075170",
+  "fcode": "PPL",
+  "shared": true,
+  "ar_src": "geonames"
+ },
+ {
+  "id": 9000000040,
+  "name": "Wādī Abū Khushayb",
+  "ar": "وادي أبو خشيب",
+  "dist_km": 19.6,
+  "via": "wadi",
+  "geonames_id": "362450",
+  "fcode": "WAD",
+  "ar_src": "known"
+ },
+ {
+  "id": 9000000050,
+  "name": "Wādī Manhī",
+  "ar": "وادي منحي",
+  "dist_km": 19.6,
+  "via": "wadi",
+  "geonames_id": "442982",
+  "fcode": "WAD",
+  "ar_src": "translit"
+ },
+ {
+  "id": 9000000060,
+  "name": "Wādī Hadāhid",
+  "ar": "وادي هداهد",
+  "dist_km": 15.7,
+  "via": "wadi",
+  "geonames_id": "356439",
+  "fcode": "WAD",
+  "ar_src": "translit"
+ },
+ {
+  "id": 9000000070,
+  "name": "Wādī Sūmār",
+  "ar": "وادي سومار",
+  "dist_km": 18.1,
+  "via": "wadi",
+  "geonames_id": "347758",
+  "fcode": "WAD",
+  "ar_src": "translit"
+ },
+ {
+  "id": 9000000080,
+  "name": "Būr Fu’ād",
+  "ar": "بور فؤاد",
+  "dist_km": 33.8,
+  "via": "near",
+  "geonames_id": "9075170",
+  "fcode": "PPL",
+  "shared": true,
+  "ar_src": "geonames"
+ },
+ {
+  "id": 9000000090,
+  "name": "Wādī Witr",
+  "ar": "وادي وتر",
+  "dist_km": 7.6,
+  "via": "wadi",
+  "geonames_id": "346271",
+  "fcode": "WAD",
+  "ar_src": "known"
+ },
+ {
+  "id": 9000000100,
+  "name": "Bi’r al ‘Abd",
+  "ar": "بئر العبد",
+  "dist_km": 12.7,
+  "via": "inside",
+  "geonames_id": "410142",
+  "fcode": "PPLA2",
+  "shared": true,
+  "ar_src": "geonames"
+ },
+ {
+  "id": 9000000110,
+  "name": "Wādī Umm Rākah",
+  "ar": "وادي أم راكة",
+  "dist_km": 4.8,
+  "via": "wadi",
+  "geonames_id": "442955",
+  "fcode": "WAD",
+  "ar_src": "translit"
+ },
+ {
+  "id": 9000000120,
+  "name": "Wādī Gharandal",
+  "ar": "وادى غرندل",
+  "dist_km": 17.5,
+  "via": "wadi",
+  "geonames_id": "356694",
+  "fcode": "WAD",
+  "ar_src": "geonames"
+ },
+ {
+  "id": 9000000130,
+  "name": "Ash Shaykh Zuwayd",
+  "ar": "الشيخ زويد",
+  "dist_km": 51.1,
+  "via": "inside",
+  "geonames_id": "353471",
+  "fcode": "PPLA2",
+  "ar_src": "geonames"
+ },
+ {
+  "id": 9000000140,
+  "name": "Wādī Şifrī",
+  "ar": "وادي صفري",
+  "dist_km": 8.1,
+  "via": "wadi",
+  "geonames_id": "442856",
+  "fcode": "WAD",
+  "ar_src": "geonames"
+ },
+ {
+  "id": 9000000150,
+  "name": "Wādī Sudr",
+  "ar": "وادي سدر",
+  "dist_km": 12.8,
+  "via": "wadi",
+  "geonames_id": "347815",
+  "fcode": "WAD",
+  "ar_src": "known"
+ },
+ {
+  "id": 9000000160,
+  "name": "Wâdi el-Lagama",
+  "ar": "وادي اللجمة",
+  "dist_km": 36.6,
+  "via": "wadi",
+  "geonames_id": "353354",
+  "fcode": "WAD",
+  "ar_src": "translit"
+ },
+ {
+  "id": 9000000170,
+  "name": "Wādī as Sakriyāt",
+  "ar": "وادي السكريات",
+  "dist_km": 27.5,
+  "via": "wadi",
+  "geonames_id": "349798",
+  "fcode": "WAD",
+  "ar_src": "translit"
+ },
+ {
+  "id": 9000000180,
+  "name": "Bi’r al ‘Abd",
+  "ar": "بئر العبد",
+  "dist_km": 26.1,
+  "via": "near",
+  "geonames_id": "410142",
+  "fcode": "PPLA2",
+  "shared": true,
+  "ar_src": "geonames"
+ },
+ {
+  "id": 9000000190,
+  "name": "Wādī Umm ‘Adawī",
+  "ar": "وادي أم عدوي",
+  "dist_km": 3.6,
+  "via": "wadi",
+  "geonames_id": "347077",
+  "fcode": "WAD",
+  "ar_src": "translit"
+ },
+ {
+  "id": 9000000200,
+  "name": "Wādī Ţayyibah",
+  "ar": "وادي طيبة",
+  "dist_km": 8.5,
+  "via": "wadi",
+  "geonames_id": "347381",
+  "fcode": "WAD",
+  "ar_src": "geonames"
+ },
+ {
+  "id": 9000000210,
+  "name": "Wādī Kuḩlī",
+  "ar": "وادي كحلي",
+  "dist_km": 14.0,
+  "via": "wadi",
+  "geonames_id": "353433",
+  "fcode": "WAD",
+  "ar_src": "translit"
+ },
+ {
+  "id": 9000000220,
+  "name": "Bi’r al ‘Abd",
+  "ar": "بئر العبد",
+  "dist_km": 13.9,
+  "via": "near",
+  "geonames_id": "410142",
+  "fcode": "PPLA2",
+  "shared": true,
+  "ar_src": "geonames"
+ },
+ {
+  "id": 9000000230,
+  "name": "Wādī Abū Jurf",
+  "ar": "وادي أبو جرف",
+  "dist_km": 12.2,
+  "via": "wadi",
+  "geonames_id": "442975",
+  "fcode": "WAD",
+  "ar_src": "translit"
+ },
+ {
+  "id": 9000000240,
+  "name": "Arīsh",
+  "ar": "العريش",
+  "dist_km": 34.4,
+  "via": "near",
+  "geonames_id": "361546",
+  "fcode": "PPLA",
+  "shared": true,
+  "ar_src": "geonames"
+ },
+ {
+  "id": 9000000250,
+  "name": "Wādī Budr",
+  "ar": "وادي بدر",
+  "dist_km": 37.5,
+  "via": "wadi",
+  "geonames_id": "6413180",
+  "fcode": "WAD",
+  "ar_src": "known"
+ },
+ {
+  "id": 9000000260,
+  "name": "Wadi al Akhdar",
+  "ar": "وادي الأخضر",
+  "dist_km": 34.9,
+  "via": "wadi",
+  "geonames_id": "449799",
+  "fcode": "WAD",
+  "ar_src": "known"
+ },
+ {
+  "id": 9000000270,
+  "name": "Wādī Wusayţ",
+  "ar": "وادي وسيط",
+  "dist_km": 2.2,
+  "via": "wadi",
+  "geonames_id": "346260",
+  "fcode": "WAD",
+  "ar_src": "translit"
+ },
+ {
+  "id": 9000000280,
+  "name": "Wādī al Ma‘īn",
+  "ar": "وادي المعين",
+  "dist_km": 23.1,
+  "via": "wadi",
+  "geonames_id": "6412835",
+  "fcode": "WAD",
+  "ar_src": "translit"
+ },
+ {
+  "id": 9000000290,
+  "name": "Arīsh",
+  "ar": "العريش",
+  "dist_km": 12.9,
+  "via": "near",
+  "geonames_id": "361546",
+  "fcode": "PPLA",
+  "shared": true,
+  "ar_src": "geonames"
+ },
+ {
+  "id": 9000000300,
+  "name": "Rawḑ al Marāḩah",
+  "ar": "روض المراحة",
+  "dist_km": 9.8,
+  "via": "wadi",
+  "geonames_id": "352777",
+  "fcode": "WAD",
+  "ar_src": "translit"
+ },
+ {
+  "id": 9000000310,
+  "name": "Wādī Umm Ḩammāţah",
+  "ar": "وادي أم حماطة",
+  "dist_km": 21.9,
+  "via": "wadi",
+  "geonames_id": "6412756",
+  "fcode": "WAD",
+  "ar_src": "known"
+ },
+ {
+  "id": 9000000320,
+  "name": "Wādī al Khubūbah",
+  "ar": "وادي الخبوبة",
+  "dist_km": 29.8,
+  "via": "wadi",
+  "geonames_id": "353791",
+  "fcode": "WAD",
+  "ar_src": "geonames"
+ },
+ {
+  "id": 9000000330,
+  "name": "Ras Gharib",
+  "ar": "رأس غارب",
+  "dist_km": 14.7,
+  "via": "near",
+  "geonames_id": "350207",
+  "fcode": "PPL",
+  "shared": true,
+  "ar_src": "known"
+ },
+ {
+  "id": 9000000340,
+  "name": "Wādī al Thāl",
+  "ar": "وادي الثال",
+  "dist_km": 34.3,
+  "via": "wadi",
+  "geonames_id": "347360",
+  "fcode": "WAD",
+  "ar_src": "geonames"
+ },
+ {
+  "id": 9000000350,
+  "name": "Wādī ‘Āţ ash Sharqī",
+  "ar": "وادي عاط الشرقي",
+  "dist_km": 6.5,
+  "via": "wadi",
+  "geonames_id": "359758",
+  "fcode": "WAD",
+  "ar_src": "translit"
+ },
+ {
+  "id": 9000000360,
+  "name": "Wādī Imlāḩah",
+  "ar": "وادي إملاحة",
+  "dist_km": 12.8,
+  "via": "wadi",
+  "geonames_id": "355542",
+  "fcode": "WAD",
+  "ar_src": "translit"
+ },
+ {
+  "id": 9000000370,
+  "name": "Wādī Umm Qatiya",
+  "ar": "وادي أم قاطية",
+  "dist_km": 11.4,
+  "via": "wadi",
+  "geonames_id": "346712",
+  "fcode": "WAD",
+  "ar_src": "translit"
+ },
+ {
+  "id": 9000000380,
+  "name": "Wādī Murākh",
+  "ar": "وادي مراخ",
+  "dist_km": 8.2,
+  "via": "wadi",
+  "geonames_id": "352086",
+  "fcode": "WAD",
+  "ar_src": "translit"
+ },
+ {
+  "id": 9000000390,
+  "name": "Wādī Mablaj",
+  "ar": "وادي مبلج",
+  "dist_km": 13.2,
+  "via": "wadi",
+  "geonames_id": "353247",
+  "fcode": "WAD",
+  "ar_src": "translit"
+ },
+ {
+  "id": 9000000400,
+  "name": "Bi’r al ‘Abd",
+  "ar": "بئر العبد",
+  "dist_km": 19.3,
+  "via": "near",
+  "geonames_id": "410142",
+  "fcode": "PPLA2",
+  "shared": true,
+  "ar_src": "geonames"
+ },
+ {
+  "id": 9000000410,
+  "name": "Bi’r al ‘Abd",
+  "ar": "بئر العبد",
+  "dist_km": 15.1,
+  "via": "near",
+  "geonames_id": "410142",
+  "fcode": "PPLA2",
+  "shared": true,
+  "ar_src": "geonames"
+ },
+ {
+  "id": 9000000420,
+  "name": "Wādī Abū Ḩijār",
+  "ar": "وادي أبو حجار",
+  "dist_km": 19.4,
+  "via": "wadi",
+  "geonames_id": "6412760",
+  "fcode": "WAD",
+  "ar_src": "translit"
+ },
+ {
+  "id": 9000000430,
+  "name": "Bi’r al ‘Abd",
+  "ar": "بئر العبد",
+  "dist_km": 12.6,
+  "via": "near",
+  "geonames_id": "410142",
+  "fcode": "PPLA2",
+  "shared": true,
+  "ar_src": "geonames"
+ },
+ {
+  "id": 9000000440,
+  "name": "Wādī Mikaymin",
+  "ar": "وادي مكيمن",
+  "dist_km": 15.9,
+  "via": "wadi",
+  "geonames_id": "414064",
+  "fcode": "WAD",
+  "ar_src": "translit"
+ },
+ {
+  "id": 9000000450,
+  "name": "Al ‘Ayn as Sukhnah",
+  "ar": "العين السخنة",
+  "dist_km": 21.0,
+  "via": "near",
+  "geonames_id": "359541",
+  "fcode": "PPL",
+  "shared": true,
+  "ar_src": "known"
+ },
+ {
+  "id": 9000000460,
+  "name": "Ras Gharib",
+  "ar": "رأس غارب",
+  "dist_km": 26.9,
+  "via": "near",
+  "geonames_id": "350207",
+  "fcode": "PPL",
+  "shared": true,
+  "ar_src": "known"
+ },
+ {
+  "id": 9000000470,
+  "name": "Arīsh",
+  "ar": "العريش",
+  "dist_km": 26.0,
+  "via": "near",
+  "geonames_id": "361546",
+  "fcode": "PPLA",
+  "shared": true,
+  "ar_src": "geonames"
+ },
+ {
+  "id": 9000000480,
+  "name": "Wādī Latihi",
+  "ar": "وادي لتحي",
+  "dist_km": 6.5,
+  "via": "wadi",
+  "geonames_id": "353312",
+  "fcode": "WAD",
+  "ar_src": "translit"
+ },
+ {
+  "id": 9000000490,
+  "name": "Wādī Umm Alaqah",
+  "ar": "وادي أم علقة",
+  "dist_km": 10.4,
+  "via": "wadi",
+  "geonames_id": "6413143",
+  "fcode": "WAD",
+  "ar_src": "translit"
+ },
+ {
+  "id": 9000000500,
+  "name": "El-Tor",
+  "ar": "الطور",
+  "dist_km": 21.5,
+  "via": "near",
+  "geonames_id": "359678",
+  "fcode": "PPLA",
+  "shared": true,
+  "ar_src": "geonames"
+ },
+ {
+  "id": 9000000510,
+  "name": "Wādī al Qabīlah",
+  "ar": "وادي القبيلة",
+  "dist_km": 1.7,
+  "via": "wadi",
+  "geonames_id": "362986",
+  "fcode": "WAD",
+  "ar_src": "translit"
+ },
+ {
+  "id": 9000000520,
+  "name": "El-Tor",
+  "ar": "الطور",
+  "dist_km": 16.4,
+  "via": "near",
+  "geonames_id": "359678",
+  "fcode": "PPLA",
+  "shared": true,
+  "ar_src": "geonames"
+ },
+ {
+  "id": 9000000530,
+  "name": "Wādī ‘Umayyid",
+  "ar": "وادي عميد",
+  "dist_km": 13.8,
+  "via": "wadi",
+  "geonames_id": "347109",
+  "fcode": "WAD",
+  "ar_src": "geonames"
+ },
+ {
+  "id": 9000000540,
+  "name": "Al Jubayl",
+  "ar": "الجبيل",
+  "dist_km": 30.6,
+  "via": "near",
+  "geonames_id": "355005",
+  "fcode": "PPL",
+  "ar_src": "known"
+ },
+ {
+  "id": 9000000550,
+  "name": "El-Tor",
+  "ar": "الطور",
+  "dist_km": 21.5,
+  "via": "near",
+  "geonames_id": "359678",
+  "fcode": "PPLA",
+  "shared": true,
+  "ar_src": "geonames"
+ },
+ {
+  "id": 9000000560,
+  "name": "Wâdi Tha‘albi",
+  "ar": "وادي ثعلبي",
+  "dist_km": 11.1,
+  "via": "wadi",
+  "geonames_id": "347367",
+  "fcode": "WAD",
+  "ar_src": "translit"
+ },
+ {
+  "id": 9000000570,
+  "name": "Wādī Nij‘a al-Ghiḑā",
+  "ar": "وادي نجع الغضا",
+  "dist_km": 0.6,
+  "via": "wadi",
+  "geonames_id": "6413379",
+  "fcode": "WAD",
+  "ar_src": "translit"
+ },
+ {
+  "id": 9000000580,
+  "name": "Wādī Ḩabīq",
+  "ar": "وادي حبيق",
+  "dist_km": 1.3,
+  "via": "wadi",
+  "geonames_id": "356447",
+  "fcode": "WAD",
+  "ar_src": "geonames"
+ },
+ {
+  "id": 9000000590,
+  "name": "Wādī Hadamīyah",
+  "ar": "وادي هدمية",
+  "dist_km": 0.5,
+  "via": "wadi",
+  "geonames_id": "356434",
+  "fcode": "WAD",
+  "ar_src": "translit"
+ },
+ {
+  "id": 9000000600,
+  "name": "Zaafarana",
+  "ar": "الزعفرانة",
+  "dist_km": 27.9,
+  "via": "near",
+  "geonames_id": "346201",
+  "fcode": "PPL",
+  "shared": true,
+  "ar_src": "known"
+ },
+ {
+  "id": 9000000610,
+  "name": "Wādī al Māliḩah al Mu‘tarishah",
+  "ar": "وادي المالحة المعترشة",
+  "dist_km": 8.0,
+  "via": "wadi",
+  "geonames_id": "352982",
+  "fcode": "WAD",
+  "ar_src": "geonames"
+ },
+ {
+  "id": 9000000620,
+  "name": "Sharm el-Sheikh",
+  "ar": "شرم الشيخ",
+  "dist_km": 0.8,
+  "via": "inside",
+  "geonames_id": "349340",
+  "fcode": "PPL",
+  "ar_src": "geonames"
+ },
+ {
+  "id": 9000000630,
+  "name": "Wâdî Umm Sidd",
+  "ar": "وادي أم سد",
+  "dist_km": 9.1,
+  "via": "wadi",
+  "geonames_id": "346623",
+  "fcode": "WAD",
+  "ar_src": "known"
+ },
+ {
+  "id": 9000000640,
+  "name": "Nuwaybi‘a",
+  "ar": "نويبع",
+  "dist_km": 10.9,
+  "via": "near",
+  "geonames_id": "350893",
+  "fcode": "PPL",
+  "ar_src": "geonames"
+ },
+ {
+  "id": 9000000650,
+  "name": "Ḩayy Furayḩ Abū Nawfal",
+  "ar": "حي فريح ابو نوفل",
+  "dist_km": 67.5,
+  "via": "inside",
+  "geonames_id": "8623009",
+  "fcode": "PPLX",
+  "ar_src": "geonames"
+ }
+]
