@@ -167,7 +167,7 @@ const levelOf = (mm: number) => LEVELS.find((l) => mm < l.max)!.key
 
 const COPY = {
   ar: {
-    title: 'المطر الآن',
+    title: 'المطر، آخر رصد',
     sub: 'أمطار مرصودة بالأقمار، وقراءة من شبكة النموذج لكل محافظة، وتوقّع 24 ساعة قادمة لكل حوض.',
     govTitle: 'المحافظات · {n}',
     govSub: 'الحرارة والرطوبة والرياح والمطر من القراءة نفسها، عند عاصمة كل محافظة.',
@@ -177,8 +177,8 @@ const COPY = {
     gridCached: 'شبكة النموذج من قراءة قديمة، لا من قراءة الآن · {t} · {d}',
     cachedMark: 'قراءة قديمة',
     fcTitle: 'التوقّع · 24 ساعة قادمة',
-    fcDry: 'لا حوض فوق نصف مليمتر من {n} حوضًا · أعلى تراكم {p} مم',
-    fcWet: '{k} حوضًا فوق نصف مليمتر من {n} · أعلى تراكم {p} مم',
+    fcDry: 'لا حوض فوق 0.5 مم من {n} حوضًا · أعلى تراكم {p} مم',
+    fcWet: '{k} حوضًا فوق 0.5 مم من {n} · أعلى تراكم {p} مم',
     wadiTitle: 'الأحواض المفصّلة · خمس مدن ساحلية',
     wadiSub: 'تراكم 48 ساعة من 30 نقطة على الأقل داخل كل حوض، وزمن وصول الماء من شكل الحوض.',
     colTown: 'المدينة', colRain: 'متوسط 24+24 ساعة', colLevel: 'المستوى', colTravel: 'وصول الماء', travelPm: 'لو أمطرت · ±40٪',
@@ -192,15 +192,16 @@ const COPY = {
     play: 'حرّك المطر', pause: 'أوقف', framesLoading: 'تحميل صور المطر · {k} من {n}',
     keyDots: 'النقطة البيضاء: مطر في هذا الإطار · المسها لترى ما يسقط عندها',
     dotScale: 'مقياس الإطار',
+    nowcastLabel: 'الساعتان القادمتان · نموذج',
     dotBelow: 'أقل من 0.1',
     mapNote: 'الخريطة: أمطار مرصودة من الأقمار، وأحواض ملوّنة بتوقّع النموذج. لا تُقارن الأرقام رقمًا برقم، ولا يعني بقعة مطر على الصورة أن الرقم بجانبها خطأ: الصورة قمر يرصد سحابة على نحو عشرة كيلومترات في نصف ساعة، والرقم تقدير نموذج لحوض كامل في ساعة؛ أداة مختلفة، وقد يختلفان ولا يكون أيّهما معطوبًا.',
-    basinsAll: '{k} باسم على شكلها',
+    basinsAll: '{k} منها لها اسم على الخريطة',
     pastWin: '٢٤ ساعة ماضية', nextWin: '٢٤ ساعة قادمة',
     win24: '٢٤ ساعة قادمة', winNow: 'الآن', modelAt: 'تحديث النموذج',
     method: 'الطريقة والحدود',
   },
   en: {
-    title: 'Rain now',
+    title: 'Rain · latest observation',
     sub: 'Rain observed by satellite, a model reading for every governorate, and a 24-hour forecast for every basin.',
     govTitle: 'Governorates · {n}',
     govSub: 'Temperature, humidity, wind and rain from the same reading, at each governorate capital.',
@@ -210,7 +211,7 @@ const COPY = {
     gridCached: 'Model grid from an older reading, not a fresh one · {t} · {d}',
     cachedMark: 'older reading',
     fcTitle: 'Forecast · next 24 hours',
-    fcDry: 'No basin above half a millimetre of {n} · highest {p} mm',
+    fcDry: 'No basin above 0.5 mm of {n} · highest {p} mm',
     fcWet: '{k} basins above half a millimetre of {n} · highest {p} mm',
     wadiTitle: 'Detailed basins · five coastal towns',
     wadiSub: '48-hour total from at least 30 points inside each basin, and travel time from the basin shape.',
@@ -225,9 +226,10 @@ const COPY = {
     play: 'Play the rain', pause: 'Pause', framesLoading: 'Loading the rain frames · {k} of {n}',
     keyDots: 'White dot: rain in this frame · tap it to see what is falling there',
     dotScale: 'frame scale',
+    nowcastLabel: 'Next two hours · model',
     dotBelow: 'below 0.1',
     mapNote: 'Map: rain observed by satellite, and basins coloured by the model forecast. They are not compared number for number, and a rain blob on the picture does not mean the figure beside it is wrong: the picture is a satellite seeing cloud about ten kilometres across, every half hour, and the figure is a model estimate for a whole basin over an hour. Different instruments, and they can differ without either being broken.',
-    basinsAll: '{k} named on their shape',
+    basinsAll: '{k} of them named on the map',
     pastWin: 'past 24 h', nextWin: 'next 24 h',
     win24: 'next 24 h', winNow: 'now', modelAt: 'model update',
     method: 'Method and limits',
@@ -327,6 +329,31 @@ export type GovRow = PointNow & { rain: PointRain | null }
  *  that governorate are both the 24-hour total from the same grid: the row used to print a
  *  15-minute "now" reading while the map was coloured by the next 24 hours, so a dry row could sit
  *  under a coloured basin and look like a contradiction. */
+/** The next two hours at fifteen-minute steps, from the model, not from a satellite. It is the only
+ *  thing on the page that is genuinely current for Egypt, and it is labelled as a forecast so it is
+ *  never mistaken for the observed frame beside it. */
+function useNowcast() {
+  const [rows, setRows] = useState<{ t: string; mm: number }[] | null>(null)
+  useEffect(() => {
+    let alive = true
+    const read = () => {
+      fetch('https://api.open-meteo.com/v1/forecast?latitude=30.0444&longitude=31.2357&minutely_15=precipitation&forecast_minutely_15=8&timezone=UTC')
+        .then((r) => (r.ok ? r.json() : null))
+        .then((j) => {
+          if (!alive || !j?.minutely_15) return
+          const time: string[] = j.minutely_15.time
+          const mm: (number | null)[] = j.minutely_15.precipitation
+          setRows(time.map((t, i) => ({ t, mm: mm[i] ?? 0 })))
+        })
+        .catch(() => { /* no strip is better than an invented one */ })
+    }
+    read()
+    const id = window.setInterval(read, 15 * 60 * 1000)
+    return () => { alive = false; window.clearInterval(id) }
+  }, [])
+  return rows
+}
+
 function useGovReadings() {
   const [state, setState] = useState<{ s: 'loading' | 'ok' | 'err'; rows?: (GovRow | null)[]; readAt?: string; intervalS?: number; modelTime?: string; source?: string; stale?: boolean; live?: boolean }>({ s: 'loading' })
   const snap = useLive().snapshot
@@ -445,6 +472,7 @@ export function Monitor({ lang }: { lang: Lang }) {
   const basins = useBasinRain(gridState.done && !grid)
   const govs = useGovReadings()
   useSky()
+  const nowcast = useNowcast()
   const frame = useSatelliteFrame()
   // The animation: the newest frame GIBS actually has, then the five before it at the data's own
   // 30-minute step. Built from the probe's `layer-time-actual`, never from the clock, because the
@@ -998,6 +1026,17 @@ export function Monitor({ lang }: { lang: Lang }) {
             </button>
           )}
           <div className="mk-ramp" aria-hidden="true"><i /><i /><i /><i /><i /></div>
+          {nowcast && nowcast.length > 0 && (
+            <div className="nowcast">
+              <span className="nc-k">{t.nowcastLabel}</span>
+              <span className="nc-bars" aria-hidden="true">
+                {nowcast.map((r) => (
+                  <i key={r.t} style={{ height: `${Math.max(2, Math.min(18, r.mm * 14))}px` }} title={`${r.t}Z · ${r.mm} mm`} />
+                ))}
+              </span>
+              <span className="nc-v" dir="ltr">{nowcast.reduce((a, r) => a + r.mm, 0).toFixed(1)} mm</span>
+            </div>
+          )}
           <p className="mk-cover">{t.keyBasin}</p>
           <p className="map-cap">{fcLine}{' '}<span dir="ltr">·</span> {t.basinsAll.replace('{n}', String(BASINS.length)).replace('{k}', String(NAMED_DRAWN))}</p>
           {grid?.stale && (
