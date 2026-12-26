@@ -193,6 +193,9 @@ const COPY = {
     keyDots: 'النقطة البيضاء: مطر في هذا الإطار · المسها لترى ما يسقط عندها',
     dotScale: 'مقياس الإطار',
     nowcastLabel: 'الساعتان القادمتان · نموذج',
+    layerRain: 'مطر مرصود',
+    layerCloud: 'سحب الآن',
+    cloudLine: 'سحب · إطار {t}، {ago}',
     accLine: 'دقة التوقع: CSI {csi} · إنذار كاذب {far} · {n} موقع-يوم',
     dotBelow: 'أقل من 0.1',
     mapNote: 'الخريطة: أمطار مرصودة من الأقمار، وأحواض ملوّنة بتوقّع النموذج. لا تُقارن الأرقام رقمًا برقم، ولا يعني بقعة مطر على الصورة أن الرقم بجانبها خطأ: الصورة قمر يرصد سحابة على نحو عشرة كيلومترات في نصف ساعة، والرقم تقدير نموذج لحوض كامل في ساعة؛ أداة مختلفة، وقد يختلفان ولا يكون أيّهما معطوبًا.',
@@ -228,6 +231,9 @@ const COPY = {
     keyDots: 'White dot: rain in this frame · tap it to see what is falling there',
     dotScale: 'frame scale',
     nowcastLabel: 'Next two hours · model',
+    layerRain: 'rain observed',
+    layerCloud: 'cloud now',
+    cloudLine: 'cloud · frame {t}, {ago}',
     accLine: 'Forecast accuracy: CSI {csi} · false alarms {far} · {n} location-days',
     dotBelow: 'below 0.1',
     mapNote: 'Map: rain observed by satellite, and basins coloured by the model forecast. They are not compared number for number, and a rain blob on the picture does not mean the figure beside it is wrong: the picture is a satellite seeing cloud about ten kilometres across, every half hour, and the figure is a model estimate for a whole basin over an hour. Different instruments, and they can differ without either being broken.',
@@ -507,6 +513,20 @@ export function Monitor({ lang }: { lang: Lang }) {
   // A dot is a control, not a label: tapping one opens its reading and it stays open until it is
   // closed, whatever the frame does. Labels that appeared and vanished on their own were the thing
   // he asked to remove.
+  // Two observed layers, never mixed: the satellite rain estimate, which runs hours behind, and
+  // Meteosat cloud, which is half an hour behind but is cloud and says so. Cloud is opt-in, because
+  // its tiles cost about 15 kB each on a connection where that matters.
+  const [layer, setLayer] = useState<'rain' | 'cloud'>('rain')
+  const [cloud, setCloud] = useState<{ layer: string; time: string; ageMinutes: number } | null>(null)
+  useEffect(() => {
+    let alive = true
+    fetch('cloud.json', { cache: 'no-cache' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j) => { if (alive && j?.time) setCloud(j) })
+      .catch(() => { /* no cloud layer rather than a guessed frame */ })
+    return () => { alive = false }
+  }, [])
+
   const [tap, setTap] = useState<{ lat: number; lon: number; rate: number; frame: string | null; near: string | null } | null>(null)
   const dotLayer = useRef<L.LayerGroup | null>(null)
   useEffect(() => {
@@ -558,8 +578,8 @@ export function Monitor({ lang }: { lang: Lang }) {
   useEffect(() => {
     if (!ready) return
     const cur = frames[idx]
-    rainLayers.current.forEach((l, k) => l.setOpacity(k === cur ? 0.85 : 0))
-  }, [ready, frames, idx])
+    rainLayers.current.forEach((l, k) => l.setOpacity(layer === 'rain' && k === cur ? 0.85 : 0))
+  }, [ready, frames, idx, layer])
 
   // Dots: read the tiles of the frame on screen, keep the cells that carry rain, and ask the provider
   // once for the current amount at those cells (one batched request, cached for the session; no
@@ -616,7 +636,36 @@ export function Monitor({ lang }: { lang: Lang }) {
     const cap = z <= 4 ? 6 : z === 5 ? 9 : z === 6 ? 14 : 20
     const cells = [...found.values()].sort((a, b) => b.score - a.score).slice(0, cap)
     setDots(cells.map((c) => ({ lat: c.lat, lon: c.lon, rate: c.rate })))
-  }, [ready, frames, idx])
+  }, [ready, frames, idx, layer])
+
+  // The cloud layer, only while it is the one chosen. EUMETSAT's public WMS answers in EPSG:3857,
+  // so it drops into the map like any other tile layer, and it sends CORS headers.
+  useEffect(() => {
+    const m = map.current
+    if (!m || !cloud) return
+    if (layer !== 'cloud') {
+      if (cloudLayer.current) { m.removeLayer(cloudLayer.current); cloudLayer.current = null }
+      return
+    }
+    if (cloudLayer.current) return
+    // `time` is a WMS request parameter, not a Leaflet option, so it goes through the options object
+    // untyped: Leaflet appends every option it does not know to the request.
+    const opts = {
+      layers: cloud.layer,
+      format: 'image/png',
+      transparent: true,
+      version: '1.3.0',
+      time: cloud.time,
+      opacity: 0.9,
+      maxZoom: 8,
+      attribution: 'EUMETSAT',
+      // Infrared is brightness temperature: cold cloud tops are white, clear ground is near black.
+      // Screened over the dark basemap the clear sky disappears and only the cloud shows, so the
+      // coast and the borders stay readable underneath it.
+      className: 'cloud-tiles',
+    } as unknown as L.WMSOptions
+    cloudLayer.current = L.tileLayer.wms('https://view.eumetsat.int/geoserver/wms', opts).addTo(m)
+  }, [layer, cloud])
 
   // The dot markers, rebuilt from that state: gone the moment a frame has no rain.
   useEffect(() => {
@@ -716,6 +765,7 @@ export function Monitor({ lang }: { lang: Lang }) {
   const labels = useRef<{ marker: L.Marker; area: number; at: L.LatLng }[]>([])
   const geoLabels = useRef<{ marker: L.Marker; at: L.LatLng }[]>([])
   const rainLayers = useRef<Map<string, L.TileLayer>>(new Map())
+  const cloudLayer = useRef<L.TileLayer.WMS | null>(null)
 
   // Basins: every one drawn. Colour arrives later, from the forecast.
   useEffect(() => {
@@ -1035,7 +1085,13 @@ export function Monitor({ lang }: { lang: Lang }) {
           )}
         </div>
         <div className="maplegend">
-          <p className="mk-obs">{t.keyObs.replace('{frame}', frameLabel)}</p>
+          <div className="mkswitch" role="group">
+            <button className={layer === 'rain' ? 'on' : ''} onClick={() => setLayer('rain')}>{t.layerRain}</button>
+            {cloud && <button className={layer === 'cloud' ? 'on' : ''} onClick={() => setLayer('cloud')}>{t.layerCloud}</button>}
+          </div>
+          <p className="mk-obs">{layer === 'rain'
+            ? t.keyObs.replace('{frame}', frameLabel)
+            : cloud ? t.cloudLine.replace('{t}', stamp(cloud.time, lang)).replace('{ago}', agoWords(Date.now() - Date.parse(cloud.time), lang)) : ''}</p>
           <p className="mk-cover">{t.keyDots}</p>
           {frames.length > 1 && !ready && <p className="mk-cover">{t.framesLoading.replace('{k}', String(loadedCount)).replace('{n}', String(frames.length))}</p>}
           {frames.length > 1 && ready && (

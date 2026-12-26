@@ -292,3 +292,11 @@ body{background:transparent}
 .nowcast .nc-bars{display:flex;align-items:flex-end;gap:2px;height:18px}
 .nowcast .nc-bars i{display:block;width:5px;background:#63b3d0;opacity:.85;border-radius:1px 1px 0 0}
 .nowcast .nc-v{font-family:var(--mono);font-size:9.5px;color:#c9c1b1;white-space:nowrap}
+
+/* Which observed layer is on: the rain estimate or the cloud. Two words, one state. */
+.mkswitch{display:flex;gap:6px;margin:0 0 6px}
+.mkswitch button{font-family:var(--mono);font-size:9.5px;letter-spacing:.05em;color:#8f8778;background:none;border:1px solid var(--line);padding:3px 7px;cursor:pointer}
+.mkswitch button.on{color:var(--bone);border-color:#63b3d066;background:#63b3d014}
+
+/* Meteosat infrared, screened: black clear-sky drops out, cloud brightens what is under it. */
+.cloud-tiles{mix-blend-mode:screen;pointer-events:none}
