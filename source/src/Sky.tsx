@@ -103,14 +103,16 @@ function arc(now: number, rise: number, set: number): { x: number; y: number } {
  *  is meant to show. The timer is armed for the next boundary and re-armed by every paint, so the
  *  scene crosses over at the minute the place actually crosses it. */
 let armTimer: ReturnType<typeof setTimeout> | null = null
-function armHandover(s: SkyState, now: number) {
+function armHandover(rise: number | null, set: number | null, now: number) {
   if (armTimer) clearTimeout(armTimer)
   armTimer = null
   if (typeof window === 'undefined') return
-  const edges = [s.rise, s.set].map((t) => (t ? Date.parse(t) : NaN)).filter((t) => Number.isFinite(t) && t > now)
+  // The same times the paint used, not the reading's: a stale reading would arm the timer for the
+  // wrong minute, which is exactly how the first version of this failed its own test.
+  const edges = [rise, set].filter((t): t is number => typeof t === 'number' && t > now)
   if (!edges.length) return
   const next = Math.min(...edges)
-  armTimer = setTimeout(() => paint(last ?? s, Date.now()), Math.min(next - now + 400, 2 ** 31 - 1))
+  armTimer = setTimeout(() => paint(last ?? localSky(SKY_POINT, Date.now()), Date.now()), Math.min(next - now + 400, 2 ** 31 - 1))
 }
 
 function paint(s: SkyState, now: number) {
@@ -143,8 +145,13 @@ function paint(s: SkyState, now: number) {
   // handover — the sun goes down past the edge while the moon comes up the other side — instead of
   // one circle fading out in place and another appearing. Nothing moves on first paint, because the
   // bodies mount at their own values.
-  const rise = s.rise ? Date.parse(s.rise) : null
-  const set = s.set ? Date.parse(s.set) : null
+  // Sunrise and sunset are computed for this place and this day at every paint, not taken from the
+  // reading: a reading published yesterday carries yesterday's sun times, and using them made the
+  // page cross over minutes early or late. The reading's own times are the fallback only when the
+  // arithmetic has no answer (a polar day or night).
+  const here = solar(SKY_POINT.lat, SKY_POINT.lon, now)
+  const rise = here.rise ?? (s.rise ? Date.parse(s.rise) : null)
+  const set = here.set ?? (s.set ? Date.parse(s.set) : null)
   const band = arcBand()
   const parked = Math.round(band.top + band.h * 1.08)
   let sunOp = 0
@@ -185,7 +192,7 @@ function paint(s: SkyState, now: number) {
   root.setProperty('--sky-sun-y', `${sunY}px`)
   root.setProperty('--sky-moon-x', moonX)
   root.setProperty('--sky-moon-y', `${moonY}px`)
-  armHandover(s, now)
+  armHandover(rise, set, now)
   root.setProperty('--sky-sun-op', String(clamp01(sunOp)))
   root.setProperty('--sky-moon-op', String(clamp01(moonOp)))
 
