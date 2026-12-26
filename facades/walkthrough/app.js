@@ -2299,6 +2299,9 @@ STAIRZONES.push({ x0: BCX - 1.7, x1: BCX + 1.7, z0: -0.6, z1: 0.6, flat: BP, lvl
   tableLamp(cx - 0.45, BFL + 0.84, -1.1);
   artwork(cx + 2.78, BFL + 1.45, -3.3, 0.85, 1.15, -Math.PI / 2, 'line');
   cove(BL + 0.1, -0.25, BR - 0.1, B.ZB + 0.25, BG);
+  skirting(BL + 0.12, -0.12, BL + 0.12, B.ZB + 0.12, BFL);
+  skirting(BL + 0.12, B.ZB + 0.12, BR - 0.12, B.ZB + 0.12, BFL);
+  skirting(BR - 0.12, B.ZB + 0.12, BR - 0.12, -0.12, BFL);
 }
 
 /* left wing: salon */
@@ -2337,6 +2340,9 @@ STAIRZONES.push({ x0: BCX - 1.7, x1: BCX + 1.7, z0: -0.6, z1: 0.6, flat: BP, lvl
   floorLamp(cx - 3.3, -11.0, 1.5);
   cove(B.X + 0.25, -0.25, BL - 0.25, B.ZB + 0.25, BG);
   pendant(cx, BG - 0.9, cz, 0.46);
+  skirting(B.X + 0.12, -0.12, B.X + 0.12, B.ZB + 0.12, BFL);
+  skirting(B.X + 0.12, B.ZB + 0.12, BL - 0.12, B.ZB + 0.12, BFL);
+  skirting(BL - 0.12, B.ZB + 0.12, BL - 0.12, -0.12, BFL);
 }
 
 /* right wing: dining */
@@ -2361,6 +2367,9 @@ STAIRZONES.push({ x0: BCX - 1.7, x1: BCX + 1.7, z0: -0.6, z1: 0.6, flat: BP, lvl
   plant(cx - 2.7, B.ZB + 1.0, 1.4, BFL);
   rug(2.4, 2.0, cx, -11.8, BFL);
   cove(BR + 0.25, -0.25, B.X1 - 0.25, B.ZB + 0.25, BG);
+  skirting(BR + 0.12, -0.12, BR + 0.12, B.ZB + 0.12, BFL);
+  skirting(BR + 0.12, B.ZB + 0.12, B.X1 - 0.12, B.ZB + 0.12, BFL);
+  skirting(B.X1 - 0.12, B.ZB + 0.12, B.X1 - 0.12, -0.12, BFL);
 }
 
 /* a warm glow behind the upper glazing so the house is not dead at night */
@@ -3228,11 +3237,15 @@ const hBtns = [['A', 'البيت ١'], ['B', 'البيت ٢']].map(([h, txt]) =>
   const b = document.createElement('button');
   b.textContent = txt;
   b.dataset.house = h;
-  b.addEventListener('click', () => setHouse(h));
+  b.addEventListener('click', () => {
+    const wasWalk = MODE.state !== 'overview';
+    setHouse(h);
+    if (wasWalk) goOverview();
+  });
   houseBar.appendChild(b);
   return b;
 });
-roomBar.insertBefore(houseBar, roomBar.firstChild);
+$('#houses').appendChild(houseBar);
 
 function setHouse(h) {
   CUR_HOUSE = h;
