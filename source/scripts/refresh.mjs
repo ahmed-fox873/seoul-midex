@@ -43,7 +43,8 @@ run('wadis.mjs', path.join(TMP, 'wadis.json'))
 run('cloud-frame.mjs')
 // The observed rain rate, same service and same rule: the newest time the capability document holds.
 // EUMETView's legend carries no numbers, so this frame may be shown as a picture with its age and may
-// not be read as a millimetre figure. Attribution EUMETSAT / H-SAF is required (CC-BY-4.0).
+// not be read as a millimetre figure. Attribution EUMETSAT / H-SAF is required; H60B's classification
+// under EUMETSAT's Data Policy Article 20 is not confirmed, so no licence is named anywhere.
 execFileSync('node', [path.join(HERE, 'cloud-frame.mjs'),
   '--layer', 'msg_fes:h60b', '--style', 'msg_h60b_h63', '--out', 'public/rain-now.json',
   '--title', 'H-SAF H60B precipitation rate, EUMETSAT public WMS'],

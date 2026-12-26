@@ -225,7 +225,9 @@ is already live.
 **Licence.** EUMETSAT's Data Policy (amended 25 Nov 2025), Article 5: "Access to Core Data and Products
 is granted to all users world-wide on a Free and Unrestricted basis under a CC-BY-4.0 licence"; SAF
 products have their own Article 20. Attribution to EUMETSAT (and to H-SAF for H60B) is required.
-Confirm H60B's classification before a public launch; Meteosat imagery used today is Core. NASA GIBS
+Meteosat imagery used today is Core. **H60B's own classification is unconfirmed** — as a SAF product it
+falls under Article 20, not Article 5 — so the page names no licence for it, and nobody should write
+that it is CC-BY-4.0 until a primary EUMETSAT or H-SAF source says so. NASA GIBS
 imagery is free to use with credit to NASA EOSDIS/GIBS.
 
 ## 8. Rules the page follows (learned from him, do not break them)
@@ -266,6 +268,8 @@ imagery is free to use with credit to NASA EOSDIS/GIBS.
   the dots and the play button), because that is the existing design and the newest layer costs tiles
   the visitor would pay for on a 0.5 kB/s connection. Whether the newest observed rain should be the
   default is the user's call, not the agent's.
-- H-SAF H60B's data-policy classification: EUMETSAT's Data Policy (25 Nov 2025) grants Core Data under
-  CC-BY-4.0 and gives SAF products their own Article 20. The page credits `EUMETSAT / H-SAF` and does
-  not name a licence. Worth settling before the site is described as launched.
+- H-SAF H60B's data-policy classification: EUMETSAT's Data Policy (25 Nov 2025) gives SAF products
+  their own Article 20, and H60B is a SAF product. **Its classification is not confirmed, so do not
+  describe H60B as CC-BY-4.0 anywhere — not on the page, not in a comment, not in this file.** The page
+  credits `EUMETSAT / H-SAF`, which is correct and sufficient for now. Settle it from a primary
+  EUMETSAT or H-SAF source before the site is described as launched.
