@@ -32,6 +32,7 @@ measurements; everything else is the original handover, unchanged.
 | Sky (sun/moon/cloud tint) | live | `sky.json` |
 | Accuracy line (CSI/FAR) | live | `hindcast.json`, `scripts/hindcast-scores.mjs` |
 | Rain rate, observed (`مطر الآن`) | live, ~45–60 min behind | EUMETView `msg_fes:h60b`, style `msg_h60b_h63`, frame time from `rain-now.json`, build `e023745`; see §7b |
+| Country province reading, second provider | live, used only when the first refuses | `source/src/lib/fallback.ts`, MET Norway `locationforecast/2.0/compact`; the reading line says how many rows are its readings; see §5b |
 
 ## 3. Deploy route (the only one that works)
 
@@ -69,6 +70,30 @@ curl -s "https://ahmed-fox873.github.io/seoul-midex/cloud.json?x=$(date +%s)"
 - GitHub Pages' CDN caches the JSON readings for a minute or two. A stale read straight after a
   publish is usually the CDN, not a failed upload — check
   `https://raw.githubusercontent.com/ahmed-fox873/seoul-midex/main/cloud.json` to separate the two.
+
+## 3a. The layout gate (do not skip it)
+
+`source/scripts/publish.mjs` runs `source/scripts/sweep.mjs` before it uploads anything, and refuses
+to publish when the sweep fails. It loads every country in `public/countries/index.json` at 320, 412
+and 1280 px and checks, on each: no sideways scroll, no content element outside the viewport, the map
+inside its column and the column inside the page, every layer button whole, every region row keeping
+its name and number on one line, and the country title not squeezed. A failure names the country and
+the width; nothing is uploaded, so the site keeps its last good page.
+
+The sweep runs five passes on every page: default text, the longest region name in that country's
+own data pushed into the first row on purpose, and text at 130%, at 150% and at a 16 px minimum —
+the conditions an Android text-size setting creates, which is where the row defect actually bit. That
+is 3,495 page checks and about four minutes with four pages in flight.
+
+There is no way past it. `publish.mjs` either finds a `sweep.json` measured on this exact build with
+every width and no failures, or it runs the sweep itself before uploading. No flag, no environment
+variable. `sweep.json` is a build artifact and is not committed.
+
+Its first catch, 26 Dec: a region row's name column was `1fr`, which cannot shrink below its longest
+word. Albania's «مقاطعة إشكودرة» took 71% of the row; a larger text size pushed the row past the
+page and, in RTL, shifted the whole column right — the map ran off the right edge, the numbers
+detached from the names, and a dead strip opened on the left. Fixed with `minmax(0,1fr)`, a wrapping
+name and nowrap numbers; the layer switch wraps instead of squeezing a label.
 
 ## 3b. Data-only deploys (no page rebuild)
 
@@ -138,6 +163,24 @@ Retry-After: 49802
   the run stops and the published grid stays. `forecast-grid.json` records `quotaRemaining`.
 - **Never publish a partial grid.** A half-filled grid colours half the country with nothing on the
   page to say why. A refused build keeps the previous file, which ages, and the page prints its age.
+
+## 5b. The second provider (MET Norway), and its cost
+
+Open-Meteo's free budget is per location per day, so the day it runs out every country page except
+Egypt is a blank list. `source/src/lib/fallback.ts` asks MET Norway's `locationforecast/2.0/compact`
+for the centres that came back empty (all of them if the first call failed outright).
+
+- Terms read 26 Dec 2026 (`https://api.met.no/doc/TermsOfService`): identification is the browser's
+  own `Origin` header (so a static page may call it directly), ≤20 req/s, coordinates to four decimals,
+  caching required, attribution CC BY 4.0. All four are kept: 4 dp, six in flight, the page's existing
+  15-minute cache, and `· MET Norway` on the reading line.
+- CORS is `Access-Control-Allow-Origin: *`, verified by `curl -D-` on 26 Dec 2026.
+- Cost measured: one request per centre, ~41 kB each. Eleven Australian regions = ~450 kB, which is
+  the whole reason it is a fallback and not the first call.
+- It is never blended silently: the line reads `قُرئ … · 11 من ميت نرويج` when part of the list came
+  from it, and rows with no reading from either provider are not drawn at all (the line counts them).
+- Verified by blocking the first provider in the browser: all 11 rows filled from MET Norway and the
+  line named it; blocking both gave the error line and a names-only list with no dash column.
 
 ## 6. Schedule state
 
@@ -243,6 +286,15 @@ imagery is free to use with credit to NASA EOSDIS/GIBS.
 6. He judges the site on whether its numbers agree with its own picture — a 20% chance printed as
    0.0 mm is the kind of contradiction he calls out.
 7. Design language, wording style and layout are not to be changed beyond the task in hand.
+8. The sun and the moon are drawn, not implied: a white-hot core with a warm corona and soft rays,
+   and a cool moon with craters, a tight halo and a shadowed limb. Both are always placed; the one
+   that is not showing waits just below the band, so a sunrise or sunset during a visit is a real
+   handover (the sun goes down past the edge while the moon comes up) over 1.4 s of opacity and
+   2.2 s of travel. Nothing animates on first paint: the bodies mount at their own values, and a
+   change of country snaps (`[data-skysnap]` turns the transition off for one frame).
+9. The sun or the moon sits in open sky, never behind text: the band between the hero's rule and the
+   section heading on Egypt, and between the header rule and the country title on a country page
+   (`.monitor.abroad` keeps that strip open for it).
 
 ## 9. Pitfalls measured here
 
