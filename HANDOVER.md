@@ -80,10 +80,17 @@ inside its column and the column inside the page, every layer button whole, ever
 its name and number on one line, and the country title not squeezed. A failure names the country and
 the width; nothing is uploaded, so the site keeps its last good page.
 
-The sweep runs five passes on every page: default text, the longest region name in that country's
-own data pushed into the first row on purpose, and text at 130%, at 150% and at a 16 px minimum —
-the conditions an Android text-size setting creates, which is where the row defect actually bit. That
-is 3,495 page checks and about four minutes with four pages in flight.
+The sweep covers twelve keys per country: each of 320, 412 and 1280 px as it comes; each of those at
+125% and 150% browser zoom (a smaller CSS viewport at the same glass width, which is what zoom does);
+and each in a browser whose own minimum font size is 16 px, set in a throwaway profile before any page
+is parsed (`/tmp/sweep-minfont-<pid>/Default/Preferences`, `webkit.webprefs.minimum_font_size`). No
+launch flag does this; the profile does. Under every key the page is checked five ways: default text,
+the longest region name in that country's own data pushed into the first row on purpose, and text at
+130%, 150% and a 16 px floor.
+
+That is 12 × 233 = 2,796 page visits and 7,689 checks, about thirteen minutes of browser work. Run it
+in shards (`--from N --to M`, `--widths W`) when a single command cannot wait: the result file
+accumulates coverage per key and only counts as valid when every key has every country.
 
 There is no way past it. `publish.mjs` either finds a `sweep.json` measured on this exact build with
 every width and no failures, or it runs the sweep itself before uploading. No flag, no environment

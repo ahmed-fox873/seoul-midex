@@ -31,6 +31,11 @@ const LIMIT = Number(argOf('limit', '0'))
 const CONC = Number(argOf('concurrency', '3'))
 const BASE = argOf('base', '')
 const OUT = argOf('out', '')
+const ENGINES = argOf('engines', 'normal,minfont').split(',')
+const FROM = Number(argOf('from', '0'))
+const TO = argOf('to', '') === '' ? 0 : Number(argOf('to', ''))
+// A full sweep is about thirteen minutes of browser work. Shards let it be run in pieces that each
+// fit inside one command, and the result file accumulates until every key is complete.
 const ROOT = process.cwd()
 const PAGE = path.join(ROOT, 'dist-inline', 'index.html')
 const DIST = path.join(ROOT, 'dist')
@@ -62,7 +67,9 @@ function serve() {
 
 const index = JSON.parse(fs.readFileSync(path.join(ROOT, 'public', 'countries', 'index.json'), 'utf8'))
 let countries = (index.countries || index).map((c) => c.cc)
+const TOTAL = countries.length
 if (LIMIT) countries = countries.slice(0, LIMIT)
+if (FROM || TO) countries = countries.slice(FROM, TO || undefined)
 
 /** Runs in the page: every check, one verdict per country and width. */
 function inspect() {
@@ -150,6 +157,8 @@ function inspect() {
 // and the one that broke a row: 130% and 150% are what that setting does to text at the same width,
 // and a 16 px minimum is what a browser's minimum font size does. The longest-name pass puts the
 // worst row the data can produce into the page on purpose, so the gate finds it before he does.
+const ZOOMS = [1.25, 1.5]
+
 const VARIANTS = [
   { id: 'default', scale: 1 },
   { id: 'longest-name', scale: 1, longest: true },
@@ -194,12 +203,32 @@ function clearScale() {
 
 const { server, port } = BASE ? { server: null, port: 0 } : await serve()
 const base = BASE || `http://127.0.0.1:${port}/`
-const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] })
+const browser = ENGINES.includes('normal')
+  ? await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] })
+  : null
+// A browser whose own minimum font size is 16 px, set in its profile before any page is parsed.
+// This is the one candidate condition that cannot be injected after load: the setting is the
+// browser's, not the page's, so it has to be the browser that carries it.
+const MINFONT_DIR = `/tmp/sweep-minfont-${process.pid}`
+let minfontCtx = null
+if (ENGINES.includes('minfont')) {
+  try { fs.rmSync(MINFONT_DIR, { recursive: true, force: true }) } catch { /* a previous run's cache */ }
+  fs.mkdirSync(`${MINFONT_DIR}/Default`, { recursive: true })
+  fs.writeFileSync(`${MINFONT_DIR}/Default/Preferences`, JSON.stringify({
+    webkit: { webprefs: { minimum_font_size: 16, minimum_logical_font_size: 16 } },
+  }))
+}
 const failures = []
+const coverage = {}
 let checked = 0
 
-async function runWidth(width) {
-  const ctx = await browser.newContext({ viewport: { width, height: width < 500 ? 720 : 900 }, deviceScaleFactor: 1, isMobile: width < 500, hasTouch: width < 500 })
+async function runWidth(width, engine = 'normal') {
+  const viewport = { width, height: width < 500 ? 720 : 900 }
+  const ctx = engine === 'minfont'
+    ? await chromium.launchPersistentContext(MINFONT_DIR + '/' + width, {
+      executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'], viewport, isMobile: width < 500, hasTouch: width < 500,
+    })
+    : await browser.newContext({ viewport, deviceScaleFactor: 1, isMobile: width < 500, hasTouch: width < 500 })
   const pages = await Promise.all(Array.from({ length: CONC }, () => ctx.newPage()))
   await Promise.all(pages.map((p) => p.goto(base, { waitUntil: 'load' })))
   const chunk = Math.ceil(countries.length / CONC)
@@ -212,7 +241,9 @@ async function runWidth(width) {
       await p.waitForFunction(() => !!document.querySelector('.map') && document.querySelectorAll('.govlist li').length > 0, null, { timeout: 15000 }).catch(() => {})
       await p.waitForTimeout(180)
       const longest = VARIANTS.some((v) => v.longest) ? longestName(cc) : ''
-      for (const v of VARIANTS) {
+      const key = engine === 'minfont' ? `${width}~minfont` : String(width)
+      const runVariants = async (list, atKey) => {
+      for (const v of list) {
         if (v.longest) {
           // The worst row the data can produce, in the first row of the page.
           await p.evaluate((name) => {
@@ -233,7 +264,7 @@ async function runWidth(width) {
         await p.waitForTimeout(60)
         const fails = await p.evaluate(inspect)
         checked++
-        for (const f of fails) failures.push({ cc, width, variant: v.id, why: f })
+        for (const f of fails) failures.push({ cc, width: atKey, variant: v.id, why: f })
         if (v.scale !== 1 || v.minPx) await p.evaluate(() => {
           for (const e of document.querySelectorAll('[data-sweep-font]')) {
             e.style.fontSize = ''
@@ -245,6 +276,23 @@ async function runWidth(width) {
           if (n && n.dataset.sweepText) { n.textContent = n.dataset.sweepText; delete n.dataset.sweepText }
         })
       }
+      coverage[atKey] = (coverage[atKey] || 0) + 1
+      }
+      // Under the browser's own minimum font size the text-scale passes would only repeat the same
+      // condition, so that engine runs the default and the longest name.
+      await runVariants(engine === 'minfont' ? VARIANTS.filter((v) => v.id === 'default' || v.longest) : VARIANTS, key)
+      // Browser zoom shrinks the CSS viewport while the glass stays the same width: the page has less
+      // room for the same content, which is a different failure from bigger text. Two passes are
+      // enough here, the default and the longest name.
+      if (engine === 'normal') {
+        for (const z of ZOOMS) {
+          await p.setViewportSize({ width: Math.round(width / z), height: viewport.height })
+          await p.waitForTimeout(120)
+          await runVariants(VARIANTS.filter((v) => v.id === 'default' || v.longest), `${width}@${Math.round(z * 100)}`)
+          await p.setViewportSize(viewport)
+          await p.waitForTimeout(120)
+        }
+      }
     }
   }))
   await ctx.close()
@@ -252,8 +300,9 @@ async function runWidth(width) {
 
 const t0 = Date.now()
 // The widths run side by side: a gate that takes ten minutes is a gate that gets skipped.
-await Promise.all(WIDTHS.map((w) => runWidth(w)))
-await browser.close()
+await Promise.all(WIDTHS.map((w) => runWidth(w, 'normal')))
+if (ENGINES.includes('minfont')) await Promise.all(WIDTHS.map((w) => runWidth(w, 'minfont')))
+if (browser) await browser.close()
 if (server) server.close()
 
 // A result file the publish can check instead of re-running the whole sweep: it is only valid for
@@ -263,11 +312,15 @@ if (OUT) {
   let prev = {}
   try { prev = JSON.parse(fs.readFileSync(OUT, 'utf8')) } catch { /* no earlier run */ }
   const same = prev.build && prev.build === marker
+  const cov = { ...(same ? prev.coverage || {} : {}) }
+  for (const [k, n] of Object.entries(coverage)) cov[k] = Math.max(cov[k] || 0, Math.min(TOTAL, (cov[k] || 0) + n))
   const out = {
     build: marker,
     at: Date.now(),
+    total: TOTAL,
     widths: [...new Set([...(same ? prev.widths || [] : []), ...WIDTHS])].sort((a, b) => a - b),
     variants: VARIANTS.map((v) => v.id),
+    coverage: cov,
     checks: (same ? prev.checks || 0 : 0) + checked,
     failures: [...(same ? prev.failures || [] : []), ...failures],
   }
