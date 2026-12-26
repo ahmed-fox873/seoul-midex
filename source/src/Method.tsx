@@ -1,4 +1,23 @@
+import { useEffect, useState } from 'react'
+
 type Lang = 'ar' | 'en'
+
+type Acc = {
+  method: string
+  caveat: string
+  period: { from: string; to: string; days: number }
+  thresholdMm: number
+  locations: number
+  locationDays: number
+  hours: number
+  baseRate: number | null
+  contingency: { hits: number; misses: number; falseAlarms: number; correctNegatives: number }
+  pod: number | null
+  far: number | null
+  csi: number | null
+  hss: number | null
+  computedAt: string
+}
 
 const C = {
   ar: {
@@ -25,6 +44,16 @@ const C = {
       'قاعدة أخذ العينات اختُبرت على حقل اصطناعي ذي قلب حاد، ولم تُختبر بعد على مطر حقيقي.',
       'الخريطة طبقتان: أمطار مرصودة بالأقمار من NASA GIBS (IMERG، كل 30 دقيقة) مع وقت الإطار معروضًا، وأحواض ملوّنة بتوقّع النموذج. الاثنان لا يُقارنان رقمًا برقم.',
     ],
+    accH: 'دقة التوقع، مقاسة',
+    accLead: 'التوقع المسجّل هنا أُصدر قبل 24 ساعة، ويُقاس على مطر الأرشيف لا على مخرجات النموذج نفسه، فليست دائرة مغلقة.',
+    accBase: 'معدل الأساس: نسبة الساعات التي سقط فيها مطر فعلاً في العينة',
+    accPod: 'الإنذارات الصحيحة (POD)',
+    accFar: 'الإنذارات الكاذبة (FAR)',
+    accCsi: 'مؤشر النجاح (CSI)',
+    accHss: 'مهارة هايدكي (HSS)',
+    accSample: 'العينة',
+    accCaveat: 'الأرشيف نفسه إعادة تحليل، أي نموذج لا مقياس مطر. المقياس الحقيقي الوحيد على الموقع هو إعادة حادثة الغردقة 2016 على صفحة الحوض.',
+    accWhen: 'حُسبت في',
     sources: 'المصادر',
     srcBody: 'المطر الحالي والتوقعات: Open-Meteo، ساعات كاملة، UTC. الصور الساتلية: NASA GIBS، GPM IMERG كل 30 دقيقة. حدود الأحواض: HydroBASINS v1.c من HydroSHEDS، وأحواض سيناء من نموذج الارتفاع في AWS Terrain Tiles مع حدود المحافظات من Natural Earth. عواصم المحافظات: OpenStreetMap، علاقات المستوى الإداري 4 ونقطة مركز الإدارة في كل علاقة. الارتفاعات: نموذج Open-Meteo. القاعدة: Esri Dark Gray.',
   },
@@ -52,6 +81,16 @@ const C = {
       'The sampling rule was tested against a synthetic field with a sharp core, not yet against real rain.',
       'The map is two layers: rain observed by satellite from NASA GIBS (IMERG, every 30 minutes) with its frame time shown, and basins coloured by the model forecast. The two are not compared number for number.',
     ],
+    accH: 'Forecast accuracy, measured',
+    accLead: 'The forecast scored here was issued 24 hours earlier and is scored against the archive\'s rain, not against the model output the page shows, so it is not circular.',
+    accBase: 'Base rate: the share of hours in the sample that actually had rain',
+    accPod: 'Probability of detection (POD)',
+    accFar: 'False alarm ratio (FAR)',
+    accCsi: 'Critical success index (CSI)',
+    accHss: 'Heidke skill score (HSS)',
+    accSample: 'Sample',
+    accCaveat: 'The archive is itself a reanalysis, a model rather than a rain gauge. The one gauge-anchored check on the site is the 2016 Hurghada replay on its basin page.',
+    accWhen: 'Computed',
     sources: 'Sources',
     srcBody: 'Current rain and forecast: Open-Meteo, hourly, UTC. Satellite imagery: NASA GIBS, GPM IMERG every 30 minutes. Basin boundaries: HydroBASINS v1.c from HydroSHEDS, and the Sinai basins from the AWS Terrain Tiles elevation model with governorate boundaries from Natural Earth. Governorate capitals: OpenStreetMap admin_level 4 relations, admin_centre node of each relation. Elevation: the Open-Meteo elevation model. Basemap: Esri Dark Gray.',
   },
@@ -59,6 +98,16 @@ const C = {
 
 export default function Method({ lang }: { lang: Lang }) {
   const t = C[lang as 'ar' | 'en']
+  const [acc, setAcc] = useState<Acc | null>(null)
+  useEffect(() => {
+    let alive = true
+    fetch('hindcast.json', { cache: 'no-cache' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j) => { if (alive && j) setAcc(j) })
+      .catch(() => { /* no measured number is better than an invented one */ })
+    return () => { alive = false }
+  }, [])
+  const pct = (v: number | null) => (v === null ? '—' : `${(v * 100).toFixed(1)}${lang === 'ar' ? '٪' : '%'}`)
   return (
     <section className="basin">
       <a className="back" href="#">{t.back}</a>
@@ -68,6 +117,29 @@ export default function Method({ lang }: { lang: Lang }) {
       {t.howBody.map((p, i) => <p key={i} className="meth-p">{p}</p>)}
       <h3 className="meth-h">{t.limits}</h3>
       {t.limitBody.map((p, i) => <p key={i} className="meth-p">{p}</p>)}
+      {acc && (
+        <>
+          <h3 className="meth-h">{t.accH}</h3>
+          <p className="meth-p">{t.accLead}</p>
+          <table className="tbl">
+            <tbody>
+              <tr><td>{t.accBase}</td><td className="num" dir="ltr">{pct(acc.baseRate)}</td></tr>
+              <tr><td>{t.accPod}</td><td className="num" dir="ltr">{pct(acc.pod)}</td></tr>
+              <tr><td>{t.accFar}</td><td className="num" dir="ltr">{pct(acc.far)}</td></tr>
+              <tr><td>{t.accCsi}</td><td className="num" dir="ltr">{pct(acc.csi)}</td></tr>
+              <tr><td>{t.accHss}</td><td className="num" dir="ltr">{acc.hss === null ? '—' : acc.hss.toFixed(2)}</td></tr>
+              <tr>
+                <td>{t.accSample}</td>
+                <td className="num" dir="ltr">
+                  {acc.locationDays} {lang === 'ar' ? 'موقع-يوم' : 'location-days'} · {acc.hours} {lang === 'ar' ? 'ساعة' : 'hours'} · {acc.period.days} {lang === 'ar' ? 'يومًا' : 'days'} · {acc.thresholdMm} mm/h
+                </td>
+              </tr>
+            </tbody>
+          </table>
+          <p className="mon-note">{t.accCaveat}</p>
+          <p className="mon-src">{t.accWhen}: {new Date(acc.computedAt).toISOString().slice(0, 16).replace('T', ' ')} UTC · {acc.period.from} → {acc.period.to}</p>
+        </>
+      )}
       <h3 className="meth-h">{t.sources}</h3>
       <p className="mon-note">{t.srcBody}</p>
     </section>
