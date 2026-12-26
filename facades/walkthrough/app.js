@@ -3352,6 +3352,7 @@ const ROOMS = [
   { id: 'bmaster', label: 'غرفة النوم الرئيسية', x: 25.7, z: -8.6, yaw: 0, pitch: -0.03, lvl: 1, house: 'B' },
   { id: 'bbed2', label: 'غرفة نوم ٢', x: 41.0, z: -8.4, yaw: 0, pitch: -0.03, lvl: 1, house: 'B' },
   { id: 'bbath', label: 'الحمام', x: 41.0, z: -2.0, yaw: 0, pitch: -0.02, lvl: 1, house: 'B' },
+  { id: 'bland', label: 'الصالة', x: 33.37, z: -7.4, yaw: 0, pitch: -0.02, lvl: 1, house: 'B', noBtn: true },
 ];
 ROOMS.forEach((r) => {
   if (r.house === undefined) r.house = 'A';
@@ -3423,6 +3424,7 @@ sep.style.cssText = 'flex:0 0 1px;background:rgba(217,182,117,.25);margin:4px 3p
 roomBar.appendChild(sep);
 
 ROOMS.forEach((r) => {
+  if (r.noBtn) return;
   const b = document.createElement('button');
   b.textContent = r.label;
   b.dataset.id = r.id;
