@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Monitor } from './Monitor'
+import { Country, type CountryRec } from './Country'
 import { Sky } from './Sky'
 import Basin from './Basin'
 import Method from './Method'
@@ -55,6 +56,22 @@ export default function App() {
   const h = new URLSearchParams(hash.replace(/^#/, ''))
   const basin = h.get('basin')
   const isMethod = h.get('page') === 'method'
+  // The country list. Fetched only when it is asked for — by opening the list, or by arriving on a
+  // country's address — so a visitor who stays on Egypt downloads nothing for the other 232.
+  const ccSel = (h.get('c') || '').toLowerCase()
+  const [idx, setIdx] = useState<CountryRec[] | null>(null)
+  const [picking, setPicking] = useState(false)
+  useEffect(() => {
+    if (idx || (!picking && !ccSel)) return
+    let alive = true
+    fetch('countries/index.json', { cache: 'no-cache' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j) => { if (alive && j?.countries) setIdx(j.countries) })
+      .catch(() => { /* no list: the page stays on Egypt */ })
+    return () => { alive = false }
+  }, [picking, ccSel, idx])
+  const rec = idx?.find((c) => c.cc === ccSel) ?? null
+  const abroad = ccSel && ccSel !== 'eg'
   const basinId = Number(h.get('b') || 0) || null
   useEffect(() => {
     document.documentElement.lang = lang
@@ -70,12 +87,27 @@ export default function App() {
     <div className="wrap">
       <header className="masthead">
         <div className="brand"><b>Midex</b><span>Seoul</span></div>
-        <button className="lang" onClick={() => setLang(lang === 'ar' ? 'en' : 'ar')}>{t.lang}</button>
+        <div className="head-right">
+          <select
+            className="pick"
+            aria-label={lang === 'ar' ? 'البلد' : 'Country'}
+            value={ccSel || 'eg'}
+            onFocus={() => setPicking(true)}
+            onClick={() => setPicking(true)}
+            onChange={(e) => { location.hash = 'c=' + e.target.value }}
+          >
+            <option value="eg">{lang === 'ar' ? 'مصر' : 'Egypt'}</option>
+            {(idx ?? []).filter((c) => c.cc !== 'eg')
+              .sort((a, b) => (lang === 'ar' ? a.ar.localeCompare(b.ar, 'ar') : a.en.localeCompare(b.en)))
+              .map((c) => <option key={c.cc} value={c.cc}>{lang === 'ar' ? c.ar : c.en}</option>)}
+          </select>
+          <button className="lang" onClick={() => setLang(lang === 'ar' ? 'en' : 'ar')}>{t.lang}</button>
+        </div>
       </header>
 
       {/* A basin page and the method page open with their own title. The national hero above them
           pushed what the reader came for below the fold at 344 px, so those routes get no hero. */}
-      {!basin && !basinId && !isMethod && (
+      {!basin && !basinId && !isMethod && !abroad && (
         <section className="hero hero-slim">
           <div>
             <p className="eyebrow">{t.eyebrow}</p>
@@ -85,7 +117,12 @@ export default function App() {
         </section>
       )}
 
-      {isMethod ? <Method lang={lang} /> : basin ? <Basin name={basin} lang={lang} /> : basinId ? <BasinAny id={basinId} lang={lang} /> : <Monitor lang={lang} />}
+      {isMethod ? <Method lang={lang} />
+        : basin ? <Basin name={basin} lang={lang} />
+          : basinId ? <BasinAny id={basinId} lang={lang} />
+            : abroad
+              ? rec ? <Country rec={rec} lang={lang} /> : <Monitor lang={lang} />
+              : <Monitor lang={lang} />}
 
 
       <footer className="foot">

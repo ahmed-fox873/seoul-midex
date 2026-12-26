@@ -315,3 +315,11 @@ body{background:transparent}
    (a neutral character) is moved to the visual end of the first line and the line wraps around it.
    One direction for one line of credits. */
 .leaflet-control-attribution{direction:ltr;text-align:left}
+
+/* The country list. A native select, because a native select is the one picker a phone renders with
+   no script, no extra request and the platform's own scrolling; it sits beside the language switch at
+   the same size and weight, and it is the only control that changes what the whole page is about. */
+.head-right{display:flex;align-items:center;gap:8px;flex-shrink:0}
+.pick{font-family:var(--mono);font-size:11px;letter-spacing:.06em;color:var(--bone);background:#0C0F0D;border:1px solid var(--line);padding:6px 8px;max-width:46vw}
+.pick:focus{outline:none;border-color:var(--muted)}
+@media (max-width:520px){.masthead{gap:10px}.pick{max-width:38vw;font-size:10px;padding:5px 6px}.lang{padding:5px 8px;font-size:10.5px}}

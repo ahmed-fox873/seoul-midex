@@ -14,6 +14,7 @@ import { fetchForecastGrid, fetchWadiSeries, gridValueAt, fetchPointNow, fetchPo
 import { provider } from './lib/weather'
 import { agoWords, stamp } from './lib/time'
 import { live, requestLive, subscribeLive, type LiveState } from './lib/live'
+import { IMERG_TILES, useSatelliteFrame } from './lib/sat'
 
 type Lang = 'ar' | 'en'
 type Town = { hybas_id: number; area_km2: number; ring: Ring }
@@ -251,24 +252,6 @@ const COPY = {
 const CACHE_MS = 30 * 60 * 1000
 const CACHE_KEY = 'seoul.precip.v2'
 
-/** The satellite layer is served from GIBS at `default/`, which means "the newest frame that
- *  exists", not "now". On 23 Dec 2026 at 22:30 UTC the newest IMERG frame was 16:30 UTC — six
- *  hours old — so calling the layer "now" was a claim the layer cannot support. Leaflet draws it
- *  with <img>, whose response headers JS cannot read, so one small tile is fetched here for its
- *  `layer-time-actual` header and the legend prints that time and its age. */
-const FRAME_PROBE =
-  'https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/IMERG_Precipitation_Rate_30min/default/GoogleMapsCompatible_Level6/5/13/18.png'
-
-/** One tile template per frame: GIBS takes the frame's own time in the path, so an animation is the
- *  same layer asked for at six moments instead of one. Measured 25 Dec 2026: a tile is 1.3-3.6 kB,
- *  the phone view needs about six of them, so a frame is roughly 20 kB and six frames about 120 kB
- *  — which is why they load one at a time behind the frame that is already on screen, and why the
- *  loop starts after two frames rather than waiting for all six.
- *
- *  Six frames at the data's own 30-minute step: 2.5 hours of cloud movement, no interpolation, and
- *  the frame time printed under the map is the time of the frame being shown. */
-const IMERG_TILES = (time: string) =>
-  `https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/IMERG_Precipitation_Rate_30min/default/${time}/GoogleMapsCompatible_Level6/{z}/{y}/{x}.png`
 const FRAME_STEP_MS = 30 * 60e3
 const FRAME_COUNT = 4
 /** Four frames at the data's own half-hour step: two hours of movement, and every frame is loaded
@@ -288,21 +271,6 @@ function useLive(): LiveState {
     return subscribeLive(() => set({ ...live() }))
   }, [])
   return s
-}
-
-function useSatelliteFrame() {
-  const [at, setAt] = useState<string | null>(null)
-  useEffect(() => {
-    let alive = true
-    fetch(FRAME_PROBE, { cache: 'no-store' })
-      .then((r) => {
-        const v = r.headers.get('layer-time-actual')
-        if (alive && v && !Number.isNaN(Date.parse(v))) setAt(v)
-      })
-      .catch(() => { /* no header, no time: the legend falls back to "latest available" */ })
-    return () => { alive = false }
-  }, [])
-  return at
 }
 
 /** Every basin's rain, one point per basin at its centre, in one request. 479 points is one call:
