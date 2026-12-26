@@ -49,14 +49,28 @@ median 5,281; p75 21,372; p90 2,845,150; p99 2,902,351; max 2,916,808. The tail 
 | over 50,000 | 5,703 |
 
 Proposed band: **50 to 3,000 km² upstream, and the settlement is a city, town, village or hamlet.**
-That gives **577 settlements: 19 cities, 43 towns, 469 villages, 46 hamlets.** Below 50 km² a wadi
+That gives 577 settlements on area alone: 19 cities, 43 towns, 469 villages, 46 hamlets — and then the
+relief condition below cuts it to the number that means something. Below 50 km² a wadi
 produces a flood that a single pixel of the model cannot see, so a warning would be noise; above
 3,000 km² it stops being a wadi and becomes a river valley, where the mechanism is different and the
 Nile dominates.
 
-The largest catchments that carry a settlement are recognisable places, which is the check that the
-arithmetic is sane: العين السخنة (Ain Sokhna, 2,926 km²), أبو منقار (2,442), منديشة and الباويطي in
-Bahariya (2,388), موط in Dakhla (2,299), الكوامل قبلي near Sohag (2,543).
+That band on its own is still wrong, and the graph says why: HydroBASINS models a flat delta as
+terminal polygons, so Alexandria's level-7 basin (904 km²) and Mansoura's (2,204) have nothing
+upstream at all, while the Nile's whole chain reaches Cairo — 1,247 basins and 3,045,520 km² above it.
+Part of the 577 is therefore Delta and valley ground that happens to be small: Kafr el-Zayat and
+Basioun and their villages sit in the band with ~2,862 km² "upstream" and are not wadi mouths.
+
+So a second condition, and it is relief, not area: a wadi has slope, a Delta patch does not. Relief
+across each catchment (highest minus lowest sampled point) over the 479 sampled basins: median 141 m,
+p75 282 m, max 1,860 m. With **relief of at least 100 m** as well:
+
+- **71 settlements qualify** — 1 city, 8 towns, 57 villages, 5 hamlets.
+- At 50 m: 82. At 150 m: 23. At 200 m: 13.
+
+The list at that threshold is unmistakably right, and it includes the city that actually flooded:
+رأس غارب (Ras Gharib, 820 m relief, 1,479 km²), العين السخنة (Ain Sokhna, 882 m), موط in Dakhla
+(177 m), قارة أم الصغير (284 m), قور حمرا (184 m).
 
 ## 4. What the page does with 577
 
