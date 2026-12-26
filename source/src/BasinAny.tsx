@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
-import basinMap from './data/basins-map.json'
+import basinIds from './data/basins-eg-ids.json'
+import centres from './data/basin-centres.json'
 import basinNames from './data/basin-names.json'
 import egyptShare from './data/basin-egypt-share.json'
 import sinaiShare from './data/basin-sinai-share.json'
@@ -7,11 +8,13 @@ import { fetchPointRain } from './lib/places'
 import { stamp } from './lib/time'
 
 type Lang = 'ar' | 'en'
-type Basin = { id: number; area: number; rings: [number, number][][] }
+type Basin = { id: number; area: number }
+type Centre = { id: number; lat: number; lon: number }
 type Name = { id: number; name: string; ar: string; ar_t?: string; dist_km: number; via: string }
 type Fact = { id: number; area: number; geom?: number; n: number; zmin?: number; zmax?: number; outlet?: [number, number]; path_km?: number }
 
-const BASINS = (basinMap as unknown as { basins: Basin[] }).basins
+const BASINS = (basinIds as unknown as { basins: Basin[] }).basins
+const CENTRES = centres as unknown as Centre[]
 const NAMES = new Map((basinNames as unknown as Name[]).map((n) => [n.id, n]))
 
 /** One page for any of the 479 national basins, generated rather than written.
@@ -123,14 +126,17 @@ export default function BasinAny({ id, lang }: { id: number; lang: Lang }) {
   useEffect(() => {
     if (!basin) return
     let alive = true
-    const ring = basin.rings[0]
-    const lat = ring.reduce((a, p) => a + p[1] / ring.length, 0)
-    const lon = ring.reduce((a, p) => a + p[0] / ring.length, 0)
+    // The centre comes from the basin-centres file; the shape only if that has no entry.
+    const c = CENTRES.find((x) => x.id === basin.id)
+    const ring = shape?.[0]
+    const lat = c ? c.lat : ring ? ring.reduce((a, p) => a + p[1] / ring.length, 0) : null
+    const lon = c ? c.lon : ring ? ring.reduce((a, p) => a + p[0] / ring.length, 0) : null
+    if (lat === null || lon === null) return
     fetchPointRain([{ lat, lon }])
       .then((r) => { if (alive) setRain({ mean: (r.rows[0].past + r.rows[0].next) / 2, points: 1, readAt: r.readAt }) })
       .catch(() => { if (alive) setRainErr(true) })
     return () => { alive = false }
-  }, [id])
+  }, [id, shape, basin])
 
   if (!basin) {
     return (
@@ -141,7 +147,17 @@ export default function BasinAny({ id, lang }: { id: number; lang: Lang }) {
     )
   }
 
-  const rings = shape ?? basin.rings
+  // The fine outline is one small shard (~3 kB) and it is the thing the page draws, so the page
+  // waits for it rather than showing a coarse shape it would then replace.
+  if (!shape) {
+    return (
+      <section className="basin">
+        <a className="back" href="#">{t.back}</a>
+        <p className="meth-p">{lang === 'ar' ? 'جارٍ رسم الحوض…' : 'Drawing the basin…'}</p>
+      </section>
+    )
+  }
+  const rings = shape
   const xs = rings.flat().map((p) => p[0]); const ys = rings.flat().map((p) => p[1])
   const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys)
   const k = Math.max(x1 - x0, y1 - y0)
