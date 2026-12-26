@@ -2047,10 +2047,10 @@ const BCX = B.X + B.W / 2;  // centre line
 /* the first-floor slab, with a real opening over the stair */
 const BUX0 = B.X + BWG + 0.2, BUX1 = B.X + BWG + 1.8;   // stair run, against the tower's left wall
 const BUZ1 = -4.6, BUZ0 = -10.6;
-function bslab(x0, z0, x1, z1, y, th) {
+function bslab(x0, z0, x1, z1, y, th, mat, tile) {
   const g = new THREE.BoxGeometry(Math.abs(x1 - x0), th, Math.abs(z1 - z0));
-  worldUV(g, 2.2);
-  const m = meshOf(g, M.plaster, { noCast: true });
+  worldUV(g, tile || 2.2);
+  const m = meshOf(g, mat || M.plaster, { noCast: true });
   m.position.set((x0 + x1) / 2, y - th / 2, (z0 + z1) / 2);
   scene.add(m);
 }
@@ -2058,6 +2058,12 @@ bslab(B.X + 0.2, B.ZB + 0.2, BUX0, -0.2, BG, 0.24);
 bslab(BUX1, B.ZB + 0.2, B.X1 - 0.2, -0.2, BG, 0.24);
 bslab(BUX0, BUZ1, BUX1, -0.2, BG, 0.24);
 bslab(BUX0, B.ZB + 0.2, BUX1, BUZ0, BG, 0.24);
+/* the first floor gets the same porcelain underfoot as the ground floor,
+   otherwise the upstairs rooms stand on bare grey slab */
+bslab(B.X + 0.2, B.ZB + 0.2, BUX0, -0.2, BG + 0.02, 0.02, M.floorB, TILES.floorB);
+bslab(BUX1, B.ZB + 0.2, B.X1 - 0.2, -0.2, BG + 0.02, 0.02, M.floorB, TILES.floorB);
+bslab(BUX0, BUZ1, BUX1, -0.2, BG + 0.02, 0.02, M.floorB, TILES.floorB);
+bslab(BUX0, B.ZB + 0.2, BUX1, BUZ0, BG + 0.02, 0.02, M.floorB, TILES.floorB);
 
 /* front wall: arched entrance in the tower, three windows per wing */
 const B_WING_WIN = [];
@@ -2467,6 +2473,38 @@ roomLight(BCX, BG + 1.6, -1.2, 6, 0xffd2a4, 7);
   curtain(B.X1 - 1.6, BG, B.ZB + 0.34, 0.95, B.g - 0.2);
   roomLight(cx, B2 - 1.2, -7.6, 12, 0xffd2a4, 5.5);
   cove(BR + 0.25, -0.25, B.X1 - 0.25, B.ZB + 0.25, B2);
+
+  /* a bathroom across the front of the wing, so the upper floor is a home
+     and not two empty boxes */
+  addWall(BR + 0.15, -3.6, B.X1 - 0.15, -3.6, 0.2, B.u, [{ u0: 2.3, u1: 4.0, v0: 0, v1: 2.3 }], M.plaster, BG, { lvl: 1 });
+  const bx = BR + BWG / 2;
+  const van = meshOf(new THREE.BoxGeometry(2.2, 0.8, 0.52), M.walnut);
+  van.position.set(bx, BG + 0.4, -0.78);
+  scene.add(van);
+  const vtop = meshOf(new THREE.BoxGeometry(2.3, 0.05, 0.58), M.travertine, { noCast: true });
+  vtop.position.set(bx, BG + 0.83, -0.78);
+  scene.add(vtop);
+  [-0.6, 0.6].forEach((dx) => {
+    const basin = cyl(0.19, 0.15, 0.1, 18, M.white, 0.35);
+    basin.position.set(bx + dx, BG + 0.9, -0.78);
+    scene.add(basin);
+  });
+  mirror(bx, BG + 1.55, -0.44, 1.8, 1.0, 0);
+  const wc = meshOf(new THREE.BoxGeometry(0.42, 0.4, 0.6), M.white);
+  wc.position.set(B.X1 - 0.6, BG + 0.2, -1.7);
+  scene.add(wc);
+  const tank = meshOf(new THREE.BoxGeometry(0.42, 0.5, 0.18), M.white);
+  tank.position.set(B.X1 - 0.6, BG + 0.45, -1.42);
+  scene.add(tank);
+  const tray = meshOf(new THREE.BoxGeometry(1.3, 0.1, 1.3), M.travertine, { noCast: true });
+  tray.position.set(BR + 1.05, BG + 0.05, -2.6);
+  scene.add(tray);
+  const gp = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 2.0), M.glass);
+  gp.position.set(BR + 1.72, BG + 1.0, -2.6);
+  gp.rotation.y = Math.PI / 2;
+  scene.add(gp);
+  roomLight(bx, B2 - 1.2, -2.2, 8, 0xffe6c8, 4.0);
+  rug(1.8, 1.1, bx, -2.5, BG);
 }
 /* ============================================================
    the garden between and around the two houses
@@ -3301,6 +3339,7 @@ const ROOMS = [
   { id: 'bdining', label: 'السفرة', x: 36.8, z: -8.4, yaw: 0.35, pitch: -0.03, lvl: 0, base: BP, house: 'B' },
   { id: 'bmaster', label: 'غرفة النوم الرئيسية', x: 25.7, z: -8.6, yaw: 0, pitch: -0.03, lvl: 1, house: 'B' },
   { id: 'bbed2', label: 'غرفة نوم ٢', x: 41.0, z: -8.4, yaw: 0, pitch: -0.03, lvl: 1, house: 'B' },
+  { id: 'bbath', label: 'الحمام', x: 41.0, z: -2.0, yaw: 0, pitch: -0.02, lvl: 1, house: 'B' },
 ];
 ROOMS.forEach((r) => {
   if (r.house === undefined) r.house = 'A';
