@@ -2411,7 +2411,10 @@ roomLight(BCX, BG + 1.6, -1.2, 6, 0xffd2a4, 7);
   hand.rotation.x = Math.PI / 2;
   hand.position.set(BUX1 - 0.02, BG + 0.28, (BUZ0 + BUZ1) / 2);
   scene.add(hand);
-  STAIRZONES.push({ x0: BUX0, x1: BUX1, z0: BUZ0, z1: BUZ1, dir: 'z', from: BUZ1, to: BUZ0, y0: BP, y1: BG, lvl: 0 });
+  STAIRZONES.push({ x0: BUX0, x1: BUX1, z0: BUZ0 - 0.7, z1: BUZ1, dir: 'z', from: BUZ1, to: BUZ0, y0: BP, y1: BG, lvl: 0 });
+  /* the landing itself is a first-floor surface, or the walker drops back to
+     the plinth the instant he steps off the last riser */
+  STAIRZONES.push({ x0: B.X + 0.35, x1: B.X1 - 0.35, z0: B.ZB + 0.35, z1: -0.05, flat: BG, lvl: 1 });
 }
 
 {
@@ -2910,19 +2913,20 @@ const Q = new URLSearchParams(location.search);
 
 /* ---------- height above the two floors ---------- */
 function stairHeight(x, z) {
+  /* ramps win over flat zones: building B's plinth covers the whole ground
+     floor including the stair, so a flat-first search made the stair dead */
+  let flat = null;
   for (let i = 0; i < STAIRZONES.length; i++) {
     const s = STAIRZONES[i];
-    if (x >= s.x0 && x <= s.x1 && z >= s.z0 && z <= s.z1) {
-      /* a flat zone belongs to one storey only: otherwise the plinth under
-         building B would pull the walker back down from its first floor */
-      if (s.flat !== undefined && s.lvl !== undefined && s.lvl !== (P.lvl || 0)) continue;
-      if (s.flat !== undefined) return s.flat;
+    if (!(x >= s.x0 && x <= s.x1 && z >= s.z0 && z <= s.z1)) continue;
+    if (s.flat === undefined) {
       const t = s.dir === 'x' ? (x - s.from) / (s.to - s.from) : (z - s.from) / (s.to - s.from);
-      const steps = Math.floor(clamp(t, 0, 0.999) * 11) + 1;
-      return s.y0 + (s.y1 - s.y0) * (steps / 12) + (s.y0 === 0 ? 0 : 0);
+      const steps = Math.floor(clamp(t, 0, 0.9999) * 12) + 1;
+      return s.y0 + (s.y1 - s.y0) * (steps / 12);
     }
+    if (flat === null && (s.lvl === undefined || s.lvl === (P.lvl || 0))) flat = s.flat;
   }
-  return null;
+  return flat;
 }
 
 function heightAt(x, z) {
@@ -3201,7 +3205,13 @@ function loop(now) {
     P.y = heightAt(P.x, P.z);
     /* ?auto=N holds the walk forward for N frames, so a headless run can
        prove a stair is actually climbable */
-    if (AUTO && readyFrames < AUTO) { input.fz = 1; const d = $('#diag'); if (d) d.textContent = 'AUTO y=' + P.y.toFixed(2) + ' lvl=' + P.lvl + ' z=' + P.z.toFixed(1); }
+    if (AUTO) {
+      const d = $('#diag');
+      if (readyFrames < AUTO) input.fz = 1; else input.fz = 0;
+      if (readyFrames % 30 === 0 && d) {
+        d.textContent = (d.textContent || '') + ' f' + readyFrames + ' y=' + P.y.toFixed(2) + ' lvl=' + P.lvl + ' z=' + P.z.toFixed(1) + ' x=' + P.x.toFixed(1) + ' |';
+      }
+    }
     if (Q.get('mode') === 'walk') {
       setDollhouse(null);
       MODE.state = 'walk';
@@ -3237,7 +3247,8 @@ function loop(now) {
   }
   if (SHOT && !grabbed) {
     const allTex = texPending > 0 && texDone >= texPending;
-    if ((allTex && readyFrames > 4) || readyFrames > 260) {
+    const autoDone = !AUTO || readyFrames > AUTO + 8;
+    if (autoDone && ((allTex && readyFrames > 4) || readyFrames > 260 + AUTO)) {
       grabbed = true;
       try {
         const d = renderer.domElement.toDataURL('image/png');
