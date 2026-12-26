@@ -41,6 +41,13 @@ run('grid.mjs', path.join(TMP, 'forecast-grid.json'))
 run('wadis.mjs', path.join(TMP, 'wadis.json'))
 // No provider limit and no account: one capability request says which Meteosat frame exists.
 run('cloud-frame.mjs')
+// The observed rain rate, same service and same rule: the newest time the capability document holds.
+// EUMETView's legend carries no numbers, so this frame may be shown as a picture with its age and may
+// not be read as a millimetre figure. Attribution EUMETSAT / H-SAF is required (CC-BY-4.0).
+execFileSync('node', [path.join(HERE, 'cloud-frame.mjs'),
+  '--layer', 'msg_fes:h60b', '--style', 'msg_h60b_h63', '--out', 'public/rain-now.json',
+  '--title', 'H-SAF H60B precipitation rate, EUMETSAT public WMS'],
+{ stdio: 'inherit', env: { ...process.env, REPO_ROOT: path.join(HERE, '..') } })
 
 for (const f of ['weather.json', 'forecast-grid.json', 'wadis.json']) {
   const p = path.join(TMP, f)

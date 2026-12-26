@@ -194,6 +194,8 @@ const COPY = {
     dotScale: 'مقياس الإطار',
     nowcastLabel: 'الساعتان القادمتان · نموذج',
     layerRain: 'مطر مرصود',
+    layerRate: 'مطر الآن',
+    rateLine: 'مطر الآن · إطار {t}، {ago}',
     layerCloud: 'سحب الآن',
     cloudLine: 'سحب · إطار {t}، {ago}',
     accLine: 'دقة التوقع: CSI {csi} · إنذار كاذب {far} · {n} موقع-يوم',
@@ -232,6 +234,8 @@ const COPY = {
     dotScale: 'frame scale',
     nowcastLabel: 'Next two hours · model',
     layerRain: 'rain observed',
+    layerRate: 'rain now',
+    rateLine: 'rain now · frame {t}, {ago}',
     layerCloud: 'cloud now',
     cloudLine: 'cloud · frame {t}, {ago}',
     accLine: 'Forecast accuracy: CSI {csi} · false alarms {far} · {n} location-days',
@@ -516,14 +520,22 @@ export function Monitor({ lang }: { lang: Lang }) {
   // Two observed layers, never mixed: the satellite rain estimate, which runs hours behind, and
   // Meteosat cloud, which is half an hour behind but is cloud and says so. Cloud is opt-in, because
   // its tiles cost about 15 kB each on a connection where that matters.
-  const [layer, setLayer] = useState<'rain' | 'cloud'>('rain')
+  const [layer, setLayer] = useState<'rain' | 'cloud' | 'rate'>('rain')
   const [cloud, setCloud] = useState<{ layer: string; time: string; ageMinutes: number } | null>(null)
+  // A third frame file: the observed rain rate (H-SAF H60B, 15-minute steps, about three quarters of
+  // an hour behind), from the same public service. It is a picture with an age, never a reading: that
+  // service's legend carries no numbers, so no millimetre figure is taken from it.
+  const [rate, setRate] = useState<{ layer: string; style?: string; time: string; ageMinutes: number } | null>(null)
   useEffect(() => {
     let alive = true
     fetch('cloud.json', { cache: 'no-cache' })
       .then((r) => (r.ok ? r.json() : null))
       .then((j) => { if (alive && j?.time) setCloud(j) })
       .catch(() => { /* no cloud layer rather than a guessed frame */ })
+    fetch('rain-now.json', { cache: 'no-cache' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j) => { if (alive && j?.time) setRate(j) })
+      .catch(() => { /* no rain-rate layer rather than a guessed frame */ })
     return () => { alive = false }
   }, [])
 
@@ -586,11 +598,15 @@ export function Monitor({ lang }: { lang: Lang }) {
   // request per point, and none at all when the frame is dry).
   useEffect(() => {
     if (!ready) return
+    // A dot is a reading taken from one frame of the observed estimate. Printed over another
+    // instrument's picture it is one layer's numbers on another layer's image, which is exactly the
+    // disagreement between figure and picture he calls out.
+    if (layer !== 'rain') { setDots([]); return }
     const cur = frames[idx]
-    const layer = rainLayers.current.get(cur)
-    if (!layer) return
+    const tiles = rainLayers.current.get(cur)
+    if (!tiles) return
     const found = new Map<string, { lat: number; lon: number; score: number; best: number; rate: number }>()
-    const container = layer.getContainer()
+    const container = tiles.getContainer()
     for (const img of Array.from(container?.querySelectorAll('img.leaflet-tile') ?? [])) {
       const m = /\/(\d+)\/(\d+)\/(\d+)\.png/.exec(img.getAttribute('src') || '')
       if (!m) continue
@@ -666,6 +682,36 @@ export function Monitor({ lang }: { lang: Lang }) {
     } as unknown as L.WMSOptions
     cloudLayer.current = L.tileLayer.wms('https://view.eumetsat.int/geoserver/wms', opts).addTo(m)
   }, [layer, cloud])
+
+  // The observed rain rate, only while it is the one chosen. Same service, same EPSG:3857 answer, and
+  // the time comes from the capability document for the same reason the cloud's does: a time the
+  // service does not hold comes back as an empty image, not as the nearest frame.
+  useEffect(() => {
+    const m = map.current
+    if (!m || !rate) return
+    if (layer !== 'rate') {
+      if (rateLayer.current) { m.removeLayer(rateLayer.current); rateLayer.current = null }
+      return
+    }
+    if (rateLayer.current) return
+    const opts = {
+      layers: rate.layer,
+      ...(rate.style ? { styles: rate.style } : {}),
+      format: 'image/png',
+      transparent: true,
+      version: '1.3.0',
+      time: rate.time,
+      opacity: 1,
+      maxZoom: 8,
+      // The product's own box. Outside it the service holds nothing, and a request per tile for an
+      // empty image is a request the phone pays for.
+      bounds: [[-77, -77], [77, 77]],
+      // Attribution is a condition of the licence, not decoration.
+      attribution: 'EUMETSAT / H-SAF',
+      className: 'rate-tiles',
+    } as unknown as L.WMSOptions
+    rateLayer.current = L.tileLayer.wms('https://view.eumetsat.int/geoserver/wms', opts).addTo(m)
+  }, [layer, rate])
 
   // The dot markers, rebuilt from that state: gone the moment a frame has no rain.
   useEffect(() => {
@@ -766,6 +812,7 @@ export function Monitor({ lang }: { lang: Lang }) {
   const geoLabels = useRef<{ marker: L.Marker; at: L.LatLng }[]>([])
   const rainLayers = useRef<Map<string, L.TileLayer>>(new Map())
   const cloudLayer = useRef<L.TileLayer.WMS | null>(null)
+  const rateLayer = useRef<L.TileLayer.WMS | null>(null)
 
   // Basins: every one drawn. Colour arrives later, from the forecast.
   useEffect(() => {
@@ -1087,19 +1134,23 @@ export function Monitor({ lang }: { lang: Lang }) {
         <div className="maplegend">
           <div className="mkswitch" role="group">
             <button className={layer === 'rain' ? 'on' : ''} onClick={() => setLayer('rain')}>{t.layerRain}</button>
+            {rate && <button className={layer === 'rate' ? 'on' : ''} onClick={() => setLayer('rate')}>{t.layerRate}</button>}
             {cloud && <button className={layer === 'cloud' ? 'on' : ''} onClick={() => setLayer('cloud')}>{t.layerCloud}</button>}
           </div>
           <p className="mk-obs">{layer === 'rain'
             ? t.keyObs.replace('{frame}', frameLabel)
-            : cloud ? t.cloudLine.replace('{t}', stamp(cloud.time, lang)).replace('{ago}', agoWords(Date.now() - Date.parse(cloud.time), lang)) : ''}</p>
-          <p className="mk-cover">{t.keyDots}</p>
-          {frames.length > 1 && !ready && <p className="mk-cover">{t.framesLoading.replace('{k}', String(loadedCount)).replace('{n}', String(frames.length))}</p>}
-          {frames.length > 1 && ready && (
+            : layer === 'rate'
+              ? rate ? t.rateLine.replace('{t}', stamp(rate.time, lang)).replace('{ago}', agoWords(Date.now() - Date.parse(rate.time), lang)) : ''
+              : cloud ? t.cloudLine.replace('{t}', stamp(cloud.time, lang)).replace('{ago}', agoWords(Date.now() - Date.parse(cloud.time), lang)) : ''}</p>
+          {layer === 'rain' && <p className="mk-cover">{t.keyDots}</p>}
+          {layer === 'rain' && frames.length > 1 && !ready && <p className="mk-cover">{t.framesLoading.replace('{k}', String(loadedCount)).replace('{n}', String(frames.length))}</p>}
+          {layer === 'rain' && frames.length > 1 && ready && (
             <button className="mk-play" onClick={() => setPlaying((p) => !p)} aria-pressed={playing}>
               <span aria-hidden="true">{playing ? '❙❙' : '▶'}</span> {playing ? t.pause : t.play}
             </button>
           )}
-          <div className="mk-ramp" aria-hidden="true"><i /><i /><i /><i /><i /></div>
+          <div className={`mk-ramp${layer === 'rate' ? ' rate' : ''}`} aria-hidden="true"><i /><i /><i /><i /><i /></div>
+          {layer === 'rate' && <p className="mk-credit" dir="ltr">EUMETSAT / H-SAF</p>}
           {nowcast && nowcast.length > 0 && (
             <div className="nowcast">
               <span className="nc-k">{t.nowcastLabel}</span>

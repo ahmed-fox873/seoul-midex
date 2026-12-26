@@ -40,6 +40,9 @@ const EXTRA = [
   // Which Meteosat frame the cloud layer may ask for: the service returns an empty image for a time
   // it does not hold, so the newest time has to be read from its own capability document.
   { path: 'cloud.json', local: 'public/cloud.json' },
+  // The observed rain rate's frame, read from the same public service: a picture with its age, no
+  // number on a tapped point, because that legend carries none.
+  { path: 'rain-now.json', local: 'public/rain-now.json' },
 ]
 // The per-basin outlines: 20 shards, fetched one at a time only when a basin page opens.
 for (const f of fs.readdirSync('public/basin-outlines')) {
