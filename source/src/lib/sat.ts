@@ -33,12 +33,19 @@ export const EUMET_WMS = 'https://view.eumetsat.int/geoserver/wms'
  *  image is a request the phone pays for. */
 export const EUMET_BOX: [[number, number], [number, number]] = [[-77, -77], [77, 77]]
 
-/** Whether a country's box lies inside the EUMETSAT disk at all. A country that is only partly
- *  inside gets the layer: the map is drawn where the reader is looking, and the service simply has
- *  nothing over the part of it outside the disk. */
+/** Whether EUMETSAT's disk covers most of a country.
+ *
+ *  The disk runs 77°W to 77°E. A country that merely touches it would get a layer that paints half its
+ *  map and leaves the other half empty with nothing to say why, which is worse than no button at all.
+ *  So the test is a fraction of the country's box, not any overlap: 60% or the layer is not offered.
+ *  Brazil is the case that decided it — half covered, so no button. */
 export function inEumetDisk(bbox: number[]) {
   const [w, s, e, n] = bbox
-  return e > -77 && w < 77 && n > -77 && s < 77
+  const area = (e - w) * (n - s)
+  if (!(area > 0)) return false
+  const ow = Math.max(0, Math.min(e, 77) - Math.max(w, -77))
+  const oh = Math.max(0, Math.min(n, 77) - Math.max(s, -77))
+  return (ow * oh) / area >= 0.6
 }
 
 /** The newest IMERG frame GIBS actually holds, from one tile's `layer-time-actual` header. */
@@ -55,4 +62,46 @@ export function useSatelliteFrame() {
     return () => { alive = false }
   }, [])
   return at
+}
+
+/** The frames that actually exist, each one confirmed by fetching a real tile of it.
+ *
+ *  GIBS advertises a frame in `layer-time-actual` a little before every tile of it is published, and
+ *  a tile that is not there yet answers 404. On 26 December 2026 that produced the worst possible
+ *  page: the legend printed a frame time and its age, and the map drew nothing, because one frame of
+ *  the four could not load and the loop waited for all four. So no frame is used until a tile of it
+ *  has answered 200, and a frame that fails is left out rather than blocking the rest.
+ *
+ *  Cost: one small tile per candidate, about 1–2 kB each, at most six of them on a page load. */
+export function useSatelliteFrames(count: number, stepMs: number) {
+  const [frames, setFrames] = useState<string[]>([])
+  const [state, setState] = useState<'loading' | 'ok' | 'none'>('loading')
+  useEffect(() => {
+    let alive = true
+    const tile = (t: string) => IMERG_TILES(t).replace('{z}', '5').replace('{y}', '13').replace('{x}', '18')
+    const iso = (ms: number) => new Date(ms).toISOString().replace(/\.000Z$/, 'Z')
+    ;(async () => {
+      let newest: number | null = null
+      try {
+        const r = await fetch(FRAME_PROBE, { cache: 'no-store' })
+        const v = r.headers.get('layer-time-actual')
+        if (v && !Number.isNaN(Date.parse(v))) newest = Date.parse(v)
+      } catch { /* fall through to the candidate scan */ }
+      if (newest === null) { if (alive) setState('none'); return }
+      const confirmed: string[] = []
+      // Walk back from the advertised newest, keeping only the frames whose tile really answers.
+      for (let i = 0; i < count + 3 && confirmed.length < count; i++) {
+        const t = iso(newest - i * stepMs)
+        try {
+          const r = await fetch(tile(t), { cache: 'force-cache' })
+          if (r.ok) confirmed.push(t)
+        } catch { /* a frame that cannot be confirmed is not advertised */ }
+      }
+      if (!alive) return
+      setFrames(confirmed.reverse())
+      setState(confirmed.length ? 'ok' : 'none')
+    })()
+    return () => { alive = false }
+  }, [count, stepMs])
+  return { frames, state }
 }

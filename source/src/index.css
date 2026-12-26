@@ -406,3 +406,26 @@ body{background:transparent}
 /* Smaller on a phone: a 190 px disc on a 320 px screen is most of the sky. */
 .sky-sun{width:clamp(112px,30vw,190px);height:clamp(112px,30vw,190px);margin:calc(clamp(112px,30vw,190px) / -2) 0 0 calc(clamp(112px,30vw,190px) / -2)}
 .sky-moon{width:clamp(76px,20vw,120px);height:clamp(76px,20vw,120px);margin:calc(clamp(76px,20vw,120px) / -2) 0 0 calc(clamp(76px,20vw,120px) / -2)}
+
+/* A laptop screen is not a phone with a wider map. At 1366 the hero alone filled the first screen,
+   the sky band was a wide empty strip with one oversized moon in it, and the map sat below the fold,
+   so the page opened on nothing but sky. Here the hero tightens, the sky band gets shorter and the
+   bodies smaller, and the map takes a share of the viewport rather than a fixed 430 px, so the hero,
+   the map and the layer bar are all on the first screen. */
+@media (min-width:1100px){
+  .hero{padding:34px 0 20px;gap:44px}
+  .hero .eyebrow{margin:0 0 14px}
+  h1{font-size:clamp(38px,4vw,54px);margin:0 0 14px}
+  .lede{font-size:16px;line-height:1.75}
+  .monitor:not(.abroad){padding-top:96px}
+  .monitor.abroad{padding-top:84px}
+  .monitor .map,.map{height:clamp(280px,36vh,360px)}
+  .sky-sun{width:150px;height:150px;margin:-75px 0 0 -75px}
+  .sky-moon{width:92px;height:92px;margin:-46px 0 0 -46px}
+  /* The legend sat above the map at this width, so the map started below the fold. The map comes
+     first, the readings beside it, the legend under both. */
+  .mon-grid>.mapwrap{order:0;flex:1.7 1 0}
+  .mon-grid>.maplegend{order:1;flex:1 1 100%}
+  .mon-grid>.rank{order:2;flex:1 1 100%}
+}
+
