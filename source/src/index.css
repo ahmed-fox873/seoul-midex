@@ -300,3 +300,13 @@ body{background:transparent}
 
 /* Meteosat infrared, screened: black clear-sky drops out, cloud brightens what is under it. */
 .cloud-tiles{mix-blend-mode:screen;pointer-events:none}
+
+/* H-SAF H60B rain rate, screened like the other observed rain: the service's palette runs from a
+   pale yellow for light rain to dark blue for heavy, and dark blue on a dark basemap disappears
+   without it. Screened, every class lifts off the base instead of sinking into it.
+   The bar carries the colours of the service's own legend and no numbers, because that legend
+   carries none: a class is readable from this picture, a rate is not. */
+.rate-tiles{mix-blend-mode:screen;pointer-events:none}
+.mk-ramp.rate{background:linear-gradient(90deg,#FFFFCC 0 8.33%,#E3F4C0 8.33% 16.67%,#C6E8B3 16.67% 25%,#A2DAB7 25% 33.33%,#7ECCBA 33.33% 41.67%,#60C2BF 41.67% 50%,#41B7C4 50% 58.33%,#2FA4C2 58.33% 66.67%,#1D91BF 66.67% 75%,#2078B4 75% 83.33%,#225EA8 83.33% 91.67%,#0C2C85 91.67% 100%)}
+.mk-ramp.rate i{background:none}
+.maplegend p.mk-credit{font-family:var(--mono);font-size:9px;letter-spacing:.06em;color:#8f8778;margin:4px 0 0}

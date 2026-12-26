@@ -4,6 +4,10 @@ Written 26 December 2026 by the task agent "sayl self refresh" (agent-01MAQ2ZR3X
 whose task expires 19:11 EET that day. Everything below was measured on that machine, not assumed.
 A copy of this file is committed at the repository root as `HANDOVER.md`.
 
+**Updated the same day by the long-lived refresh and build agent (agent-01MARXKXCNGWY0PRB16CY7W846)**,
+which built the observed rain-rate layer. Section 2, 3b, 4, 6, 7b and 10 carry that agent's
+measurements; everything else is the original handover, unchanged.
+
 ## 1. The site
 
 - Repository: `ahmed-fox873/seoul-midex`, branch `main`, GitHub Pages.
@@ -11,8 +15,9 @@ A copy of this file is committed at the repository root as `HANDOVER.md`.
 - Source lives under `source/` (React + TypeScript + Vite). The repository root holds the published
   `index.html` (one self-contained file, ~933–955 kB), `fonts/`, and the JSON readings the page fetches.
 - The page is Arabic-first with an English toggle. It shows: observed rainfall frames, a 0.25° model
-  grid, basins, governorates, a sky layer, an accuracy line, and a two-word switch between the rain
-  estimate and the Meteosat cloud image.
+  grid, basins, governorates, a sky layer, an accuracy line, and a three-way switch between the rain
+  estimate (`مطر مرصود`, NASA IMERG, 7–8 h behind), the observed rain rate (`مطر الآن`, EUMETSAT
+  H-SAF H60B, ~45–60 min behind) and the Meteosat cloud image (`سحب الآن`).
 - The local clone used for this work: `/workspace/seoul-midex` (branch `main`). It is a normal clone;
   commits made there are **not** on the branch until pushed (see §3).
 
@@ -26,7 +31,7 @@ A copy of this file is committed at the repository root as `HANDOVER.md`.
 | Governorate reading | live, hourly | `weather.json` (Open-Meteo) |
 | Sky (sun/moon/cloud tint) | live | `sky.json` |
 | Accuracy line (CSI/FAR) | live | `hindcast.json`, `scripts/hindcast-scores.mjs` |
-| **Rain rate, observed, minutes old** | **not built** | see §7 |
+| Rain rate, observed (`مطر الآن`) | live, ~45–60 min behind | EUMETView `msg_fes:h60b`, style `msg_h60b_h63`, frame time from `rain-now.json`, build `e023745`; see §7b |
 
 ## 3. Deploy route (the only one that works)
 
@@ -65,12 +70,31 @@ curl -s "https://ahmed-fox873.github.io/seoul-midex/cloud.json?x=$(date +%s)"
   publish is usually the CDN, not a failed upload — check
   `https://raw.githubusercontent.com/ahmed-fox873/seoul-midex/main/cloud.json` to separate the two.
 
+## 3b. Data-only deploys (no page rebuild)
+
+The page fetches its readings at runtime, so a reading that moved needs a commit, not a new bundle.
+`publish.mjs` uploads the whole page and every asset (~1.1 MB of blobs) and is for source changes only.
+
+```bash
+cd /workspace/seoul-midex/source
+GITHUB_TOKEN="$(cat /home/sandbox/.vault/github-deploy-token-seoul-midex-819c66/password)" \
+  node scripts/frames.mjs                # cloud.json + rain-now.json, commits only what moved
+GITHUB_TOKEN=... node scripts/refresh.mjs # weather.json + forecast-grid.json + wadis.json
+```
+
+`frames.mjs` reads both frame times, compares them with the published ones on
+`raw.githubusercontent.com`, and commits only when a frame has actually moved: `readAt` and
+`ageMinutes` change every run and are not a reason to write anything. Measured 26 December 2026: one
+run is two capability requests and a 5-second commit; the page marker does not move, which is correct
+because the page did not change.
+
 ## 4. Scripts (all under `source/scripts/`)
 
 | Script | What it does | Cost / notes |
 |---|---|---|
 | `snapshot-govs.mjs` | governorate reading → `public/weather.json` | 27 Open-Meteo calls |
-| `cloud-frame.mjs` | newest Meteosat frame → `public/cloud.json` | 1 HTTP request, no account |
+| `cloud-frame.mjs` | newest frame of any EUMETView layer → `public/cloud.json` (or `--layer/--style/--out/--title`) | 1 HTTP request, no account |
+| `frames.mjs` | both frames → `cloud.json` + `rain-now.json`, committed only if one moved | 2 requests, no quota |
 | `grid.mjs` | 0.25° model grid → `public/forecast-grid.json` | ~2,107 calls, see §5 |
 | `hindcast-scores.mjs` | accuracy → `public/hindcast.json` | reads the IMERG archive |
 | `sky.mjs` / sky builders | `public/sky.json` | Open-Meteo |
@@ -115,16 +139,23 @@ Retry-After: 49802
 - **Never publish a partial grid.** A half-filled grid colours half the country with nothing on the
   page to say why. A refused build keeps the previous file, which ages, and the page prints its age.
 
-## 6. Schedule state at handover
+## 6. Schedule state
 
-- A recurring refresh every 180 minutes (`wakeschedule-01MARDBDWB17WZZKCSXXJ1FVZ0`) ran
-  `snapshot-govs → cloud-frame → grid --max-age-hours 6 → hindcast → build → inline → publish`, then
-  verified marker and ages on the served URL. **It dies with this task at 19:11 EET on 26 December.**
-- The 02:10 EET probe-and-rebuild wake was deleted on instruction, because it would have died with the
-  task anyway. The grid is therefore still the 06:56Z build of 26 December until someone rebuilds it
-  after the quota resets at 00:00:47Z (02:00 EET) on 27 December.
-- Consequence to keep in mind: every refresh between 10:10Z on 26 Dec and 00:00Z on 27 Dec is refused.
-  The page keeps its last readings and prints their ages; that is the intended behaviour, not a fault.
+Set on 26 December 2026 by the long-lived agent. The old 180-minute chain died with its task at
+19:11 EET; these two wakes replaced it, and both belong to the long-lived agent.
+
+- **Frames, every 20 minutes**: `frames.mjs`. Free — two capability requests, no Open-Meteo quota, and
+  a commit only when a frame moved. Keeps `مطر الآن` at roughly 45–65 minutes old and `سحب الآن` at
+  roughly 25–45.
+- **Readings, every 180 minutes**: `refresh.mjs` — governorates (27 calls) and the 0.25° grid
+  (`--max-age-hours 6`, ~8,428 calls a day) plus the basins. This is the quota-shaped cadence from §5;
+  do not shorten it.
+- The page itself (`build → inline → publish`) is rebuilt only when `source/` changes, not on a timer.
+
+Open-Meteo: the budget was exhausted at 10:10Z on 26 December and resets at 00:00:47Z on 27 December.
+Every governorate or grid refresh before then is refused, which is expected: the page keeps its last
+readings and prints their ages. The first grid rebuild after the reset should be the one that replaces
+the 06:56Z grid of 26 December.
 
 ## 7. The two EUMETSAT findings (so nobody repeats them)
 
@@ -154,10 +185,33 @@ Measured 26 Dec 2026 10:14Z, newest frame `2026-12-26T09:30:00Z` → **~45 minut
 over Egypt (bbox 21.75,24.5,32.25,36.5, 512×512) returned 606 non-transparent pixels of 262,144 and
 82 distinct colours: transparent where dry, a colour ramp where wet. The underlying product is a
 NetCDF field in **mm/h** (PUM `SAF/HSAF/PUM-H60B/H63` v1.3, `units = "mm/h"`).
-**Limitation that decides how it may be used:** EUMETView's legend graphic carries no numbers and the
-style is undocumented, so the tile gives a rate *class*, not a trustworthy mm/h figure. It can be shown
-as "rain now, 45 minutes old" honestly; it cannot yet put a number on a tapped dot. Recovering the
-class boundaries needs the SLD/style from the service, which is not exposed publicly.
+
+**Built and live on 26 December 2026** (build `e023745`), as the third layer in the map switch:
+`مطر الآن`, its own age line (`مطر الآن · إطار 26 ديسمبر 2026 · 09:30 UTC، قبل 54 دقائق`), the
+service's own colour bar as the legend, and the credit `EUMETSAT / H-SAF` both in the Leaflet
+attribution line and as a line in the legend. The frame time comes from `rain-now.json`, written by
+`cloud-frame.mjs --layer msg_fes:h60b --style msg_h60b_h63` and refreshed by `frames.mjs`.
+
+Measured on the live page (412 px Android viewport): 9 tiles requested, 9 loaded, ~1.6–4.8 kB each,
+`mix-blend-mode: screen` over the darkened basemap, and the layer is only requested when it is chosen,
+so a visitor who never taps it pays nothing. The service answers `cache-control: max-age=604800`, so
+each frame's tiles are cached by the browser for a week — a frame's image never changes, its URL
+carries its own time.
+
+**Why it carries no number, still.** Three checks, all negative:
+- `GetStyles` (WMS 1.1.1) answers, but the style is a bare `RasterSymbolizer` with
+  `<sld:ContrastEnhancement/>` and no `ColorMap`: the service does not publish its class boundaries.
+- The `GetLegendGraphic` image is a 640×80 bar of 12 discrete colours with tick marks and **no numbers**.
+- The colours it does show are `#FFFFCC #E3F4C0 #C6E8B3 #A2DAB7 #7ECCBA #60C2BF #41B7C4 #2FA4C2
+  #1D91BF #2078B4 #225EA8 #0C2C85`, which is what the legend bar in the page paints. Those are the
+  class *colours*, not the class *edges*.
+
+So a tapped point on this layer shows nothing numeric, by decision: an invented millimetre figure is
+worse than none. If a rate is ever wanted, the class edges have to come from the published H-SAF PUM or
+from a stable server-side read of the NetCDF, and the page must say which.
+
+**It moves.** Two frames an hour apart over Egypt (`09:30Z` and `08:30Z`) differ in 8,952 of 262,144
+pixels, and their bytes differ — this is live data, not a cached still.
 
 **c) NASA GIBS.** `https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/…` needs no authentication. The
 IMERG layers are `IMERG_Precipitation_Rate` and `IMERG_Precipitation_Rate_30min`, both on tile matrix
@@ -206,5 +260,12 @@ imagery is free to use with credit to NASA EOSDIS/GIBS.
   (550 points, eight builds a day, half the resolution), or a paid Open-Meteo plan (which also settles
   the non-commercial licence question). He chose neither on 26 December: keep the fine grid and the
   six-hour rebuild.
-- Whether the H60B rain-rate layer goes on the page as a labelled "rain now" image (45 minutes old,
-  no numbers) is not decided.
+- ~~Whether the H60B rain-rate layer goes on the page~~ — done on 26 December 2026, as `مطر الآن`,
+  with its age, its colours and the EUMETSAT / H-SAF credit, and no numbers.
+- Which layer the map opens on. It still opens on `مطر مرصود` (the 7–8 h IMERG estimate, the one with
+  the dots and the play button), because that is the existing design and the newest layer costs tiles
+  the visitor would pay for on a 0.5 kB/s connection. Whether the newest observed rain should be the
+  default is the user's call, not the agent's.
+- H-SAF H60B's data-policy classification: EUMETSAT's Data Policy (25 Nov 2025) grants Core Data under
+  CC-BY-4.0 and gives SAF products their own Article 20. The page credits `EUMETSAT / H-SAF` and does
+  not name a licence. Worth settling before the site is described as launched.
