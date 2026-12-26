@@ -7,6 +7,10 @@ import basinsData from './data/basins-map.json'
 import centres from './data/basin-centres.json'
 import basinNames from './data/basin-names.json'
 import GOVS from './data/govs-points.json'
+// The map's copy of the governorate outlines: the same shapes simplified to 0.01 deg, which is the
+// precision a phone screen can show at the zooms this map allows. src/data/govs-eg.json keeps the
+// full-precision rings; nothing else uses this file.
+import GOV_GEOM from './data/govs-eg-map.json'
 import { Sky, useSky } from './Sky'
 import GPM_PALETTE from './data/gpm-palette.json'
 import { fetchCatchmentRain, type Ring, type TownSeries } from './lib/catchment'
@@ -144,7 +148,6 @@ const NAMED_DRAWN = [...NAMES.keys()].filter((id) => BASIN_IDS.has(id)).length
  *  pixels, with nothing to override. */
 const GEO_LABELS: { ar: string; en: string; lat: number; lon: number; sea?: boolean }[] = [
   { ar: 'البحر المتوسط', en: 'Mediterranean', lat: 32.05, lon: 29.0, sea: true },
-  { ar: 'مصر', en: 'Egypt', lat: 25.4, lon: 27.6 },
   { ar: 'سيناء', en: 'Sinai', lat: 29.6, lon: 33.9 },
   { ar: 'البحر الأحمر', en: 'Red Sea', lat: 24.4, lon: 35.75, sea: true },
 ]
@@ -198,6 +201,8 @@ const COPY = {
     layerRate: 'مطر الآن',
     rateLine: 'مطر الآن · إطار {t}، {ago}',
     layerCloud: 'سحب الآن',
+    basinsToggle: 'أحواض',
+    govKey: 'محافظة: ٢٤ ساعة قادمة · المسها لترى محطتها',
     cloudLine: 'سحب · إطار {t}، {ago}',
     accLine: 'دقة التوقع: CSI {csi} · إنذار كاذب {far} · {n} موقع-يوم',
     dotBelow: 'أقل من 0.1',
@@ -238,6 +243,8 @@ const COPY = {
     layerRate: 'rain now',
     rateLine: 'rain now · frame {t}, {ago}',
     layerCloud: 'cloud now',
+    basinsToggle: 'basins',
+    govKey: 'Governorate: next 24 h · tap for its station',
     cloudLine: 'cloud · frame {t}, {ago}',
     accLine: 'Forecast accuracy: CSI {csi} · false alarms {far} · {n} location-days',
     dotBelow: 'below 0.1',
@@ -489,6 +496,10 @@ export function Monitor({ lang }: { lang: Lang }) {
   // Meteosat cloud, which is half an hour behind but is cloud and says so. Cloud is opt-in, because
   // its tiles cost about 15 kB each on a connection where that matters.
   const [layer, setLayer] = useState<'rain' | 'cloud' | 'rate'>('rain')
+  // The basins are a layer now, not the frame: he asked for Egypt to be drawn by governorate like
+  // every other country, and the 479 basins stay one tap away rather than gone.
+  const [basinsOn, setBasinsOn] = useState(false)
+  const [big, setBig] = useState(false)
   const [cloud, setCloud] = useState<{ layer: string; time: string; ageMinutes: number } | null>(null)
   // A third frame file: the observed rain rate (H-SAF H60B, 15-minute steps, about three quarters of
   // an hour behind), from the same public service. It is a picture with an age, never a reading: that
@@ -775,6 +786,9 @@ export function Monitor({ lang }: { lang: Lang }) {
   const el = useRef<HTMLDivElement | null>(null)
   const map = useRef<L.Map | null>(null)
   const basinLayers = useRef<L.Polygon[]>([])
+  const basinGroup = useRef<L.LayerGroup | null>(null)
+  const basinLabelGroup = useRef<L.LayerGroup | null>(null)
+  const govGroup = useRef<L.LayerGroup | null>(null)
   const townLayers = useRef<L.Polygon[]>([])
   const labels = useRef<{ marker: L.Marker; area: number; at: L.LatLng }[]>([])
   const geoLabels = useRef<{ marker: L.Marker; at: L.LatLng }[]>([])
@@ -791,6 +805,11 @@ export function Monitor({ lang }: { lang: Lang }) {
     // and nothing explains. The prefix goes; every credit that stays is one a data licence requires.
     m.attributionControl?.setPrefix(false)
     L.control.zoom({ position: 'topright' }).addTo(m)
+    // Pane order is the reading order: the basins first, the governorates over them, so the drawn
+    // unit of the page is never hidden under the layer behind it.
+    basinGroup.current = L.layerGroup().addTo(m)
+    basinLabelGroup.current = L.layerGroup().addTo(m)
+    govGroup.current = L.layerGroup().addTo(m)
     m.fitBounds([[21.9, 24.6], [32.4, 36.4]])
     // A pane of its own, under the basins: the rain is a backdrop, and a backdrop that paints over
     // the basin outlines and their names is not a backdrop.
@@ -819,7 +838,7 @@ export function Monitor({ lang }: { lang: Lang }) {
         fillColor: '#63B3D0',
         fillOpacity: 0.1,
         interactive: true,
-      }).addTo(m)
+      }).addTo(basinGroup.current as L.LayerGroup)
       p.on('click', () => { location.hash = `b=${b.id}` })
       polys.push(p)
     }
@@ -837,8 +856,25 @@ export function Monitor({ lang }: { lang: Lang }) {
       const marker = L.marker([lat, lon], {
         icon: L.divIcon({ className: 'basinlabel', html: `<span>${label}</span>`, iconSize: [0, 0] }),
         interactive: false,
-      }).addTo(m)
+      }).addTo(basinLabelGroup.current as L.LayerGroup)
       labels.current.push({ marker, area: c.a, at: L.latLng(lat, lon) })
+    }
+
+    // Egypt's governorates carry their names the way every other country's provinces do: on the
+    // polygon, in Arabic, largest first, dropped when they would land on a name already placed. The
+    // names go into the same declutter list as the basin names, so switching the basins on cannot
+    // print two names in one place.
+    for (const g of GOV_GEOM.govs as { id: number; name_ar: string; name_en: string; rings: number[][][] }[]) {
+      const pt = (GOVS as { id: number; ar: string; en: string; lat: number; lon: number }[]).find((x) => x.id === g.id)
+      if (!pt) continue
+      const xs = g.rings.flat().map((q) => q[0])
+      const ys = g.rings.flat().map((q) => q[1])
+      const area = (Math.max(...xs) - Math.min(...xs)) * (Math.max(...ys) - Math.min(...ys)) * 12300
+      const marker = L.marker([pt.lat, pt.lon], {
+        icon: L.divIcon({ className: 'govlabel', html: `<span>${lang === 'ar' ? g.name_ar : g.name_en}</span>`, iconSize: [0, 0] }),
+        interactive: false,
+      }).addTo(m)
+      labels.current.push({ marker, area, at: L.latLng(pt.lat, pt.lon) })
     }
 
     // The five detailed wadis are level-8 basins, drawn from their own boundary on top of the
@@ -1071,6 +1107,39 @@ export function Monitor({ lang }: { lang: Lang }) {
   const govSorted = govLines.slice().sort((a, b) => ((b.mm ?? -1) - (a.mm ?? -1))
     || (lang === 'ar' ? a.g.ar.localeCompare(b.g.ar, 'ar') : a.g.en.localeCompare(b.g.en)))
 
+  // The governorates, drawn: each one filled by its own next-24-hour total, the same number its row
+  // prints, so the picture and the list cannot disagree. The basins keep their own numbers under it.
+  useEffect(() => {
+    const g = govGroup.current
+    const m = map.current
+    if (!g || !m) return
+    g.clearLayers()
+    for (const line of govLines) {
+      const geom = (GOV_GEOM.govs as { id: number; rings: number[][][] }[]).find((x) => x.id === line.g.id)
+      if (!geom) continue
+      const rings = geom.rings.map((r) => r.map(([x, y]) => [y, x] as [number, number]))
+      const mm = line.mm
+      L.polygon(rings, {
+        color: '#A8C0C8',
+        weight: 0.9,
+        opacity: 0.85,
+        fillColor: mm === null ? '#0E1210' : fillFor(mm),
+        fillOpacity: mm === null ? 0 : mm >= 0.5 ? 0.32 : 0.05,
+      }).addTo(g)
+    }
+  }, [grid, govs])
+
+  // The basin layer, on and off. Off is the default: the page's drawn unit is the governorate.
+  useEffect(() => {
+    const m = map.current
+    if (!m) return
+    for (const g of [basinGroup.current, basinLabelGroup.current]) {
+      if (!g) continue
+      if (basinsOn && !m.hasLayer(g)) g.addTo(m)
+      if (!basinsOn && m.hasLayer(g)) m.removeLayer(g)
+    }
+  }, [basinsOn])
+
   const tt = new Map((travel as { name: string; tc_min: number }[]).map((x) => [x.name, x.tc_min]))
   const hrs = (m: number) => (m / 60).toFixed(1)
 
@@ -1078,7 +1147,6 @@ export function Monitor({ lang }: { lang: Lang }) {
     <section className="monitor">
       <div className="mon-head">
         <h2>{t.title}</h2>
-        <p className="mon-sub">{t.sub}</p>
       </div>
 
       {/* The national line comes before anything else on the page: where it is raining, and how
@@ -1086,7 +1154,7 @@ export function Monitor({ lang }: { lang: Lang }) {
 
       <div className="mon-grid">
         <div className="mapwrap">
-          <div ref={el} className="map" />
+          <div ref={el} className={`map${big ? ' expanded' : ''}`} />
           {tap && (
             <div className="tapbox" role="dialog" aria-live="polite">
               <span className="tv" dir="ltr">{tap.rate === 0
@@ -1121,6 +1189,10 @@ export function Monitor({ lang }: { lang: Lang }) {
               <span aria-hidden="true">{playing ? '❙❙' : '▶'}</span> {playing ? t.pause : t.play}
             </button>
           )}
+          <div className="mkswitch mt" role="group">
+            <button className={basinsOn ? 'on' : ''} onClick={() => setBasinsOn((v) => !v)} aria-pressed={basinsOn}>{t.basinsToggle}</button>
+            <button className={big ? 'on' : ''} onClick={() => setBig((v) => !v)} aria-pressed={big} aria-label={lang === 'ar' ? 'تكبير الخريطة' : 'expand the map'}>{big ? (lang === 'ar' ? 'تصغير' : 'shrink') : (lang === 'ar' ? 'تكبير' : 'expand')}</button>
+          </div>
           <div className={`mk-ramp${layer === 'rate' ? ' rate' : ''}`} aria-hidden="true"><i /><i /><i /><i /><i /></div>
           {layer === 'rate' && <p className="mk-credit" dir="ltr">EUMETSAT / H-SAF</p>}
           {nowcast && nowcast.length > 0 && (
@@ -1134,8 +1206,8 @@ export function Monitor({ lang }: { lang: Lang }) {
               <span className="nc-v" dir="ltr">{nowcast.reduce((a, r) => a + r.mm, 0).toFixed(1)} mm</span>
             </div>
           )}
-          <p className="mk-cover">{t.keyBasin}</p>
-          <p className="map-cap">{fcLine}{' '}<span dir="ltr">·</span> {t.basinsAll.replace('{n}', String(BASINS.length)).replace('{k}', String(NAMED_DRAWN))}</p>
+          {basinsOn && <p className="mk-cover">{t.keyBasin}</p>}
+          {basinsOn && <p className="map-cap">{fcLine}{' '}<span dir="ltr">·</span> {t.basinsAll.replace('{n}', String(BASINS.length)).replace('{k}', String(NAMED_DRAWN))}</p>}
           {acc && acc.csi !== null && (
             <p className="map-cap acc">{t.accLine
               .replace('{csi}', `${(acc.csi * 100).toFixed(0)}${lang === 'ar' ? '٪' : '%'}`)

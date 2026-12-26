@@ -22,13 +22,74 @@ export type SkyState = {
 
 let last: SkyState | null = null
 
-/** A neutral sky, painted before any reading arrives, so the layer is never half-drawn: no sun, no
- *  moon, a calm night field. A reading replaces it within seconds; if the provider never answers the
- *  page still looks finished rather than broken. */
-const NEUTRAL: SkyState = { cloud: 45, precip: 0, isDay: false, temp: 20, wind: 10, dir: 270, rise: null, set: null }
-
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t
 const clamp01 = (v: number) => Math.max(0, Math.min(1, v))
+
+/** Sunrise and sunset for one place and one day, computed here rather than fetched.
+ *
+ *  NOAA's approximation: the solar declination and the hour angle, good to about a minute at these
+ *  latitudes. It exists so the very first frame can be the right sky. The page used to paint a
+ *  neutral night and then turn it into a sun when the reading arrived — a moon at ten in the morning
+ *  for as long as the network took, which reads as a page that does not know what time it is. */
+function solar(lat: number, lon: number, when: number): { rise: number | null; set: number | null } {
+  const rad = Math.PI / 180
+  const d = new Date(when)
+  const y = d.getUTCFullYear()
+  const dayMs = Date.UTC(y, d.getUTCMonth(), d.getUTCDate())
+  const doy = Math.floor((dayMs - Date.UTC(y, 0, 0)) / 86400000)
+  const g = (2 * Math.PI / 365) * (doy - 1)
+  const decl = 0.006918 - 0.399912 * Math.cos(g) + 0.070257 * Math.sin(g)
+    - 0.006758 * Math.cos(2 * g) + 0.000907 * Math.sin(2 * g)
+    - 0.002697 * Math.cos(3 * g) + 0.00148 * Math.sin(3 * g)
+  const eqTime = 229.18 * (0.000075 + 0.001868 * Math.cos(g) - 0.032077 * Math.sin(g)
+    - 0.014615 * Math.cos(2 * g) - 0.040849 * Math.sin(2 * g))
+  const cosHa = Math.cos(90.833 * rad) / (Math.cos(lat * rad) * Math.cos(decl)) - Math.tan(lat * rad) * Math.tan(decl)
+  // A polar day or polar night has no rise and no set at all.
+  if (cosHa < -1) return { rise: dayMs, set: dayMs + 86400000 }
+  if (cosHa > 1) return { rise: null, set: null }
+  const ha = Math.acos(cosHa) / rad
+  return {
+    rise: dayMs + (720 - 4 * (lon + ha) - eqTime) * 60000,
+    set: dayMs + (720 - 4 * (lon - ha) - eqTime) * 60000,
+  }
+}
+
+/** The sky the clock and the coordinates already know, before anything is fetched. Cloud, wind and
+ *  temperature are the neutral values; day or night, and where the sun sits, are facts. */
+function localSky(p: { lat: number; lon: number }, now: number): SkyState {
+  const { rise, set } = solar(p.lat, p.lon, now)
+  const isDay = rise !== null && set !== null && now >= rise && now <= set
+  return {
+    cloud: 45, precip: 0, isDay, temp: 20, wind: 10, dir: 270,
+    rise: rise === null ? null : new Date(rise).toISOString(),
+    set: set === null ? null : new Date(set).toISOString(),
+  }
+}
+
+/** The open band the sun's arc lives in, in viewport pixels.
+ *
+ *  The sun used to be placed as a fraction of the viewport, so on a tall screen it slid down behind
+ *  the section heading and on a short one it sat on the hero title. The band is measured instead: the
+ *  space the page keeps between the hero and the section under it, or, on a page with no hero, the
+ *  strip below the header. Both the sun and the moon use it, so the night sky lands where the day
+ *  sky does. */
+function arcBand(): { top: number; h: number } {
+  const hero = document.querySelector('.hero') as HTMLElement | null
+  const head = document.querySelector('.masthead') as HTMLElement | null
+  const next = document.querySelector('.mon-head') as HTMLElement | null
+  const vh = window.innerHeight || 800
+  if (hero) {
+    const top = hero.getBoundingClientRect().bottom
+    const bottom = next ? next.getBoundingClientRect().top : top + 140
+    return { top: Math.max(0, top - 8), h: Math.max(96, Math.min(220, bottom - top)) }
+  }
+  // A country page has no hero: the sky above its title is the strip between the header rule and
+  // the title itself, which the stylesheet keeps open for exactly this. Fall back to a share of the
+  // viewport only when that strip is not on screen yet.
+  const top = (head ? head.getBoundingClientRect().bottom : 0) + 6
+  const bottom = next ? next.getBoundingClientRect().top : top + vh * 0.2
+  return { top, h: Math.max(96, Math.min(200, bottom - top)) }
+}
 
 /** Where the sun or the moon is on its arc, as fractions of the sky layer. */
 function arc(now: number, rise: number, set: number): { x: number; y: number } {
@@ -36,7 +97,29 @@ function arc(now: number, rise: number, set: number): { x: number; y: number } {
   return { x: 8 + 84 * t, y: 64 - 50 * Math.sin(Math.PI * t) }
 }
 
+/** A repaint at the moment the sun goes down or comes up.
+ *
+ *  Without it the handover would wait for the next reading, up to fifteen minutes after the event it
+ *  is meant to show. The timer is armed for the next boundary and re-armed by every paint, so the
+ *  scene crosses over at the minute the place actually crosses it. */
+let armTimer: ReturnType<typeof setTimeout> | null = null
+function armHandover(s: SkyState, now: number) {
+  if (armTimer) clearTimeout(armTimer)
+  armTimer = null
+  if (typeof window === 'undefined') return
+  const edges = [s.rise, s.set].map((t) => (t ? Date.parse(t) : NaN)).filter((t) => Number.isFinite(t) && t > now)
+  if (!edges.length) return
+  const next = Math.min(...edges)
+  armTimer = setTimeout(() => paint(last ?? s, Date.now()), Math.min(next - now + 400, 2 ** 31 - 1))
+}
+
 function paint(s: SkyState, now: number) {
+  // One frame with no transition, used only when the place changes under the reader's feet.
+  if (SNAP) {
+    SNAP = false
+    document.documentElement.dataset.skysnap = '1'
+    requestAnimationFrame(() => { delete document.documentElement.dataset.skysnap })
+  }
   const root = document.documentElement.style
   const cloud = s.cloud === null ? 0.5 : clamp01(s.cloud / 100)
   const rain = clamp01(s.precip / 2)
@@ -55,38 +138,54 @@ function paint(s: SkyState, now: number) {
   root.setProperty('--sky-rain', String(rain * 0.55))
   root.setProperty('--sky-stars', String(day ? 0 : (1 - cloud) * 0.8))
 
-  // The sun is up only between its own sunrise and sunset, and it fades as cloud covers it.
+  // Both bodies are always placed, even the one that is not showing: the hidden one waits just below
+  // the band, so a sunrise or a sunset that happens while the reader is on the page is a real
+  // handover — the sun goes down past the edge while the moon comes up the other side — instead of
+  // one circle fading out in place and another appearing. Nothing moves on first paint, because the
+  // bodies mount at their own values.
   const rise = s.rise ? Date.parse(s.rise) : null
   const set = s.set ? Date.parse(s.set) : null
+  const band = arcBand()
+  const parked = Math.round(band.top + band.h * 1.08)
   let sunOp = 0
   let moonOp = 0
+  let sunY = parked
+  let moonY = parked
+  let sunX = '50%'
+  let moonX = '50%'
+  const place = (p: { x: number; y: number }) => ({
+    x: `${p.x}%`,
+    y: Math.round(band.top + band.h * (0.52 - 0.34 * Math.sin((Math.PI * (64 - p.y)) / 50))),
+  })
   if (rise !== null && set !== null) {
     if (now >= rise && now <= set) {
-      const p = arc(now, rise, set)
-      root.setProperty('--sky-sun-x', `${p.x}%`)
-      root.setProperty('--sky-sun-y', `${p.y}%`)
+      const at = place(arc(now, rise, set))
+      sunX = at.x; sunY = at.y
       // low sun is warm, high sun is white; cloud takes it away gradually
+      const p = arc(now, rise, set)
       const height = clamp01((64 - p.y) / 50)
       sunOp = (1 - cloud * 0.92) * (0.55 + 0.45 * height)
-      root.setProperty('--sky-sun-hue', `${lerp(28, 48, height)}`)
-      root.setProperty('--sky-sun-light', `${lerp(58, 88, height)}%`)
+      root.setProperty('--sky-sun-hue', `${lerp(26, 46, height)}`)
+      root.setProperty('--sky-sun-light', `${lerp(62, 92, height)}%`)
     } else {
       const nightStart = now > set ? set : set - 86400000
       const nextRise = now > set ? rise + 86400000 : rise
-      const p = arc(now, nightStart, nextRise)
-      root.setProperty('--sky-moon-x', `${p.x}%`)
-      root.setProperty('--sky-moon-y', `${p.y}%`)
+      const at = place(arc(now, nightStart, nextRise))
+      moonX = at.x; moonY = at.y
       moonOp = (1 - cloud * 0.9) * 0.9
     }
   } else if (day) {
-    root.setProperty('--sky-sun-x', '50%')
-    root.setProperty('--sky-sun-y', '26%')
+    sunY = Math.round(band.top + band.h * 0.18)
     sunOp = 1 - cloud * 0.9
   } else {
-    root.setProperty('--sky-moon-x', '50%')
-    root.setProperty('--sky-moon-y', '26%')
+    moonY = Math.round(band.top + band.h * 0.18)
     moonOp = 1 - cloud * 0.9
   }
+  root.setProperty('--sky-sun-x', sunX)
+  root.setProperty('--sky-sun-y', `${sunY}px`)
+  root.setProperty('--sky-moon-x', moonX)
+  root.setProperty('--sky-moon-y', `${moonY}px`)
+  armHandover(s, now)
   root.setProperty('--sky-sun-op', String(clamp01(sunOp)))
   root.setProperty('--sky-moon-op', String(clamp01(moonOp)))
 
@@ -99,10 +198,25 @@ function paint(s: SkyState, now: number) {
   void dayTop
 }
 
-/** Apply a reading to the page. Safe to call on every refresh. */
+/** The place the page's sky belongs to. Egypt by default; a country view moves it there, so a page
+ *  about Argentina is lit by Argentina's clock. */
+let SKY_POINT = { lat: 30.0444, lon: 31.2357 }
+
+/** Move the sky to another place, and repaint at once: the sun over Buenos Aires is not the sun over
+ *  Cairo, and a page that keeps the old one until the next reading is the same fault again. */
+let SNAP = false
+
+/** A change of place is not a handover: the sky jumps to the new country rather than sliding. */
+export function setSkyPoint(lat: number, lon: number) {
+  SKY_POINT = { lat, lon }
+  SNAP = true
+  paint(last ?? localSky(SKY_POINT, Date.now()), Date.now())
+}
+
+/** The first frame, before any request: the clock and the coordinates, nothing guessed. */
 if (typeof document !== 'undefined') {
-  paint(NEUTRAL, Date.now())
-  document.documentElement.dataset.sky = 'default'
+  paint(localSky(SKY_POINT, Date.now()), Date.now())
+  document.documentElement.dataset.sky = 'local'
 }
 
 export function applySky(s: SkyState) {
@@ -112,10 +226,6 @@ export function applySky(s: SkyState) {
   // reading, "default" means the provider has not answered yet and the neutral sky is showing.
   document.documentElement.dataset.sky = 'live'
 }
-
-/** The place the page's sky belongs to. Today that is Cairo, the country this page is about; when the
- *  site opens on another country this becomes that country's own place. */
-const SKY_POINT = { lat: 30.0444, lon: 31.2357 }
 
 /** Read the sky's own numbers: one small request for one point, current conditions plus the next two
  *  hours and the day's sunrise and sunset. Re-read every fifteen minutes, so the scene keeps up with
@@ -210,7 +320,7 @@ export function useSky() {
 
 export function Sky() {
   useEffect(() => {
-    const tick = () => { if (last) paint(last, Date.now()) }
+    const tick = () => paint(last ?? localSky(SKY_POINT, Date.now()), Date.now())
     tick()
     const id = window.setInterval(tick, 30000)
     return () => window.clearInterval(id)

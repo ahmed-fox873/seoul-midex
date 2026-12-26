@@ -7,6 +7,7 @@
 //
 // Token: fine-grained, scoped to this repository, Contents read and write. Never printed.
 import fs from 'node:fs'
+import { spawnSync } from 'node:child_process'
 import path from 'node:path'
 
 const OWNER = 'ahmed-fox873'
@@ -61,6 +62,33 @@ console.log(`build ${build}: ${files.length} files in the manifest, ${(total / 1
 for (const f of files) console.log(`  ${f.path.padEnd(44)} ${(fs.statSync(f.local).size / 1024).toFixed(1)} kB`)
 if (dry) { console.log('\n--dry-run: nothing sent'); process.exit(0) }
 if (!token) { console.error('\nGITHUB_TOKEN is not set'); process.exit(1) }
+
+// The layout gate. There is no way past it: no flag, no environment variable, no "already ran it".
+// It is either satisfied by a result file measured on this exact build, or it runs here and now.
+// A failure names the country, the width and the pass, and stops the publish: nothing is uploaded,
+// so a broken layout cannot reach him by being published.
+const SWEEP_FILE = 'sweep.json'
+const NEEDED_WIDTHS = ['320', '412', '1280']
+const freshSweep = () => {
+  let r = null
+  try { r = JSON.parse(fs.readFileSync(SWEEP_FILE, 'utf8')) } catch { return null }
+  const widths = (r.widths || []).map(String)
+  const covers = NEEDED_WIDTHS.every((w) => widths.includes(w))
+  const recent = Date.now() - (r.at || 0) < 6 * 3600e3
+  if (r.build === build && covers && recent && (r.failures || []).length === 0) return r
+  return null
+}
+const prior = freshSweep()
+if (prior) {
+  console.log(`\nlayout gate: satisfied by ${SWEEP_FILE} — build ${prior.build}, widths ${prior.widths.join('/')}, ${prior.checks} checks, 0 failures`)
+} else {
+  console.log('\nlayout gate: no valid result for this build, running the sweep (233 countries × 320/412/1280 × 5 passes) …')
+  const sweep = spawnSync(process.execPath, ['scripts/sweep.mjs', '--out', SWEEP_FILE], { stdio: 'inherit' })
+  if (sweep.status !== 0 || !freshSweep()) {
+    console.error('\nlayout sweep failed: nothing was published. The page on the site is unchanged.')
+    process.exit(1)
+  }
+}
 
 const gh = async (method, url, body) => {
   const r = await fetch(API + url, {

@@ -21,6 +21,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import { provider, type PointNow, type PointRain } from './lib/weather'
+import { metNoSnapshot } from './lib/fallback'
 import { agoWords, stamp } from './lib/time'
 import { EUMET_BOX, EUMET_WMS, IMERG_TILES, inEumetDisk, useSatelliteFrame } from './lib/sat'
 
@@ -49,7 +50,10 @@ const T = {
     unitsSub: 'مطر الساعة القادمة ومجموع ٢٤ ساعة، من قراءة واحدة عند مركز كل منطقة.',
     loading: 'جارٍ قراءة المطر…',
     err: 'تعذّرت القراءة الآن، ولا تُعرض أرقام قديمة مكانها.',
+    fallback: 'المزوّد الأول رفض الآن، والقراءة تُجلب من ميت نرويج…',
     read: 'قُرئ {t}، {ago}',
+    fromMet: '{n} من ميت نرويج',
+    noRead: '{n} بلا قراءة',
     none: 'لا قراءة لهذه المنطقة',
     layerObs: 'مطر مرصود',
     layerRate: 'مطر الآن',
@@ -67,6 +71,7 @@ const T = {
     gridLine: 'النموذج · {t}، {ago}',
     units: 'منطقة',
     scale: 'مم في ٢٤ ساعة',
+    expand: 'تكبير', shrink: 'تصغير',
     none2: '—',
   },
   en: {
@@ -76,7 +81,10 @@ const T = {
     unitsSub: 'The next hour and the 24-hour total, from one reading at each region centre.',
     loading: 'Reading rainfall…',
     err: 'This reading is unavailable, and nothing stale is shown in its place.',
+    fallback: 'The first provider refused; reading from MET Norway…',
     read: 'read {t}, {ago}',
+    fromMet: '{n} from MET Norway',
+    noRead: '{n} with no reading',
     none: 'no reading for this region',
     layerObs: 'rain observed',
     layerRate: 'rain now',
@@ -94,6 +102,7 @@ const T = {
     gridLine: 'model · {t}, {ago}',
     units: 'regions',
     scale: 'mm in 24 h',
+    expand: 'expand', shrink: 'shrink',
     none2: '—',
   },
 }
@@ -114,7 +123,9 @@ const colorFor = (mm: number) => {
 
 const CACHE_KEY = 'seoul.country.v1'
 const TTL_MS = 15 * 60e3
-type Cached = { at: number; rows: ({ now: PointNow; rain: PointRain } | null)[] }
+// The source travels with the cached rows: a reading kept from the second provider must not come
+// back out of the cache looking like the first provider's.
+type Cached = { at: number; rows: ({ now: PointNow; rain: PointRain } | null)[]; src?: 'open-meteo' | 'met-no'; met?: number; none?: number }
 const readCache = (cc: string): Cached | null => {
   try {
     const all = JSON.parse(localStorage.getItem(CACHE_KEY) || '{}')
@@ -140,8 +151,15 @@ export function Country({ rec, lang }: { rec: CountryRec; lang: Lang }) {
   const [basins, setBasins] = useState<{ count: number; dropped?: number; basins: Basin[] } | null>(null)
   const [basinsErr, setBasinsErr] = useState(false)
   const [reading, setReading] = useState<{ rows: ({ now: PointNow; rain: PointRain } | null)[]; at: string } | null>(null)
-  const [rState, setRState] = useState<'idle' | 'loading' | 'ok' | 'err'>('idle')
+  const [rState, setRState] = useState<'idle' | 'loading' | 'fallback' | 'ok' | 'err'>('idle')
+  const [rSource, setRSource] = useState<'open-meteo' | 'met-no' | null>(null)
+  // How much of this page's reading is not from the first provider: filled from the second, and
+  // still missing. Both are stated once on the reading line rather than as a column of dashes.
+  const [fill, setFill] = useState<{ met: number; none: number }>({ met: 0, none: 0 })
   const [layer, setLayer] = useState<'obs' | 'rate' | 'cloud'>('obs')
+  // The map has a bounded height on a phone so the title and the layer bar are on screen with it;
+  // this is the reader asking for more, and nothing else changes when they do.
+  const [big, setBig] = useState(false)
   const [rainNow, setRainNow] = useState<{ layer: string; style?: string; time: string } | null>(null)
   const [cloud, setCloud] = useState<{ layer: string; time: string } | null>(null)
 
@@ -165,9 +183,22 @@ export function Country({ rec, lang }: { rec: CountryRec; lang: Lang }) {
     const pts = asked.map(({ u }) => ({ lat: u.lat as number, lon: u.lon as number }))
     if (!pts.length) return
     const cached = readCache(cc)
-    if (cached) { setReading({ rows: cached.rows, at: new Date(cached.at).toISOString() }); setRState('ok'); return }
+    if (cached) {
+      setReading({ rows: cached.rows, at: new Date(cached.at).toISOString() })
+      setRSource(cached.src ?? null)
+      setFill({ met: cached.met ?? 0, none: cached.none ?? 0 })
+      setRState('ok')
+      return
+    }
     let alive = true
     setRState('loading')
+    const put = (rows: ({ now: PointNow; rain: PointRain } | null)[], at: string, source: 'open-meteo' | 'met-no', met = 0, none = 0) => {
+      setReading({ rows, at })
+      setRSource(source)
+      setFill({ met, none })
+      setRState('ok')
+      writeCache(cc, { at: Date.now(), rows, src: source, met, none })
+    }
     provider.snapshot(pts)
       .then((r) => {
         if (!alive) return
@@ -175,11 +206,38 @@ export function Country({ rec, lang }: { rec: CountryRec; lang: Lang }) {
         // the unit it belongs to rather than on the row it happens to land in.
         const rows: ({ now: PointNow; rain: PointRain } | null)[] = units.units.map(() => null)
         asked.forEach(({ i }, k) => { if (r.rows[k]) rows[i] = { now: r.rows[k].now, rain: r.rows[k].rain } })
-        setReading({ rows, at: r.readAt })
-        setRState('ok')
-        writeCache(cc, { at: Date.now(), rows })
+        const miss = asked.filter(({ i }) => !rows[i])
+        if (!miss.length) { put(rows, r.readAt, 'open-meteo'); return }
+        // Part of the country came back and part did not, so the gaps are asked of the second
+        // provider by name and the line says how many of the rows are its readings.
+        setRState('fallback')
+        metNoSnapshot(miss.map(({ u }) => ({ lat: u.lat as number, lon: u.lon as number })))
+          .then((f) => {
+            if (!alive) return
+            let met = 0
+            miss.forEach(({ i }, k) => { if (f.rows[k]) { rows[i] = f.rows[k]; met++ } })
+            put(rows, r.readAt, met ? 'met-no' : 'open-meteo', met, rows.filter((x) => !x).length)
+          })
+          .catch(() => {
+            if (!alive) return
+            put(rows, r.readAt, 'open-meteo', 0, rows.filter((x) => !x).length)
+          })
       })
-      .catch(() => { if (alive) setRState('err') })
+      // One provider having a bad day is not the country having no weather. MET Norway answers for
+      // the same points, one request each, and the reading says which of the two it came from.
+      .catch(() => {
+        if (!alive) return
+        setRState('fallback')
+        metNoSnapshot(pts)
+          .then((f) => {
+            if (!alive) return
+            const rows: ({ now: PointNow; rain: PointRain } | null)[] = units.units.map(() => null)
+            asked.forEach(({ i }, k) => { if (f.rows[k]) rows[i] = f.rows[k] })
+            if (rows.some((x) => x)) put(rows, f.at, 'met-no', rows.filter((x) => x).length, rows.filter((x) => !x).length)
+            else setRState('err')
+          })
+          .catch(() => { if (alive) setRState('err') })
+      })
     return () => { alive = false }
   }, [units, cc])
 
@@ -338,11 +396,13 @@ export function Country({ rec, lang }: { rec: CountryRec; lang: Lang }) {
 
   const sorted = useMemo(() => {
     if (!units) return []
-    return units.units
-      .map((u, i) => ({ u, r: byIndex[i] }))
-      .sort((a, b) => ((b.r?.rain?.next ?? -1) - (a.r?.rain?.next ?? -1))
-        || (lang === 'ar' ? a.u.ar.localeCompare(b.u.ar, 'ar') : (a.u.en || '').localeCompare(b.u.en || '')))
-  }, [units, byIndex, lang])
+    const all = units.units.map((u, i) => ({ u, r: byIndex[i] }))
+    // A row with nothing to say is not drawn: the reading line already says how many are missing,
+    // and a list of names with an empty number beside each reads as a broken page.
+    const shown = rState === 'err' ? all : all.filter(({ r }) => r)
+    return shown.sort((a, b) => ((b.r?.rain?.next ?? -1) - (a.r?.rain?.next ?? -1))
+      || (lang === 'ar' ? a.u.ar.localeCompare(b.u.ar, 'ar') : (a.u.en || '').localeCompare(b.u.en || '')))
+  }, [units, byIndex, lang, rState])
 
   const line = layer === 'rate' && rainNow
     ? t.rateLine.replace('{t}', stamp(rainNow.time, lang)).replace('{ago}', agoWords(Date.now() - Date.parse(rainNow.time), lang))
@@ -353,23 +413,24 @@ export function Country({ rec, lang }: { rec: CountryRec; lang: Lang }) {
         : t.obsLatest
 
   return (
-    <section className="monitor">
+    <section className="monitor abroad">
       <div className="mon-head">
         <h2>{t.title.replace('{c}', name)}</h2>
         <p className="mon-sub">{t.sub}</p>
       </div>
       <div className="mon-grid">
         <div className="mapwrap">
-          <div ref={el} className="map" />
+          <div ref={el} className={`map${big ? ' expanded' : ''}`} />
         </div>
         <div className="maplegend">
           <div className="mkswitch" role="group">
             <button className={layer === 'obs' ? 'on' : ''} onClick={() => setLayer('obs')}>{t.layerObs}</button>
             {inDisk && rainNow && <button className={layer === 'rate' ? 'on' : ''} onClick={() => setLayer('rate')}>{t.layerRate}</button>}
             {inDisk && cloud && <button className={layer === 'cloud' ? 'on' : ''} onClick={() => setLayer('cloud')}>{t.layerCloud}</button>}
+            <button className={big ? 'on' : ''} onClick={() => setBig((v) => !v)} aria-pressed={big} aria-label={t.expand}>{big ? t.shrink : t.expand}</button>
           </div>
           <p className="mk-obs">{line}</p>
-          {reading && <p className="mk-cover">{t.read.replace('{t}', stamp(reading.at, lang)).replace('{ago}', agoWords(Date.now() - Date.parse(reading.at), lang))}</p>}
+          {reading && <p className="mk-cover">{t.read.replace('{t}', stamp(reading.at, lang)).replace('{ago}', agoWords(Date.now() - Date.parse(reading.at), lang))}{rSource === 'met-no' && !fill.met ? ' · MET Norway' : ''}{fill.met ? ` · ${t.fromMet.replace('{n}', String(fill.met))}` : ''}{fill.none ? ` · ${t.noRead.replace('{n}', String(fill.none))}` : ''}</p>}
           <div className="mk-ramp" aria-hidden="true"><i /><i /><i /><i /><i /></div>
           <p className="mk-cover">{t.scale}</p>
           {layer !== 'obs' && <p className="mk-credit" dir="ltr">{t.credit}</p>}
@@ -384,20 +445,25 @@ export function Country({ rec, lang }: { rec: CountryRec; lang: Lang }) {
           <h3 className="rank-h">{t.unitsH.replace('{n}', String(units?.count ?? rec.units))}</h3>
           <p className="rank-sub">{t.unitsSub}</p>
           {rState === 'loading' && <p className="state">{t.loading}</p>}
+          {rState === 'fallback' && <p className="state">{t.fallback}</p>}
           {rState === 'err' && <p className="state">{t.err}</p>}
           {units && (
-            <ul className="govlist">
+            <ul className={`govlist${rState === 'err' ? ' names-only' : ''}`}>
               {sorted.map(({ u, r }) => (
                 <li key={u.id} className={r?.rain && r.rain.next > 0 ? 'wet' : ''}>
                   <span className="gname">{lang === 'ar' ? u.ar : u.en}</span>
-                  <span className="grain" dir="ltr">
-                    {r?.rain
-                      ? <>{r.rain.next.toFixed(1)}<small> mm{r.rain.prob !== null && r.rain.prob > 0 ? ` · ${Math.round(r.rain.prob)}${lang === 'ar' ? '٪' : '%'}` : ''} · {lang === 'ar' ? '٢٤ ساعة' : '24 h'}</small></>
-                      : t.none2}
-                  </span>
-                  <span className="grest" dir="ltr">
-                    {r?.now ? <>{Math.round(r.now.temp)}° · {Math.round(r.now.hum)}%</> : t.none2}
-                  </span>
+                  {/* A row with no reading prints its name and nothing else: a column of dashes under
+                      a message that already says the reading failed is noise, not information. */}
+                  {rState !== 'err' && r && (
+                    <>
+                      <span className="grain" dir="ltr">
+                        {r.rain.next.toFixed(1)}<small> mm{r.rain.prob !== null && r.rain.prob > 0 ? ` · ${Math.round(r.rain.prob)}${lang === 'ar' ? '٪' : '%'}` : ''} · {lang === 'ar' ? '٢٤ ساعة' : '24 h'}</small>
+                      </span>
+                      <span className="grest" dir="ltr">
+                        {Math.round(r.now.temp)}° · {Math.round(r.now.hum)}%
+                      </span>
+                    </>
+                  )}
                 </li>
               ))}
             </ul>
