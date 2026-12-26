@@ -1,0 +1,67 @@
+{
+ "method": "forecast issued 24 h earlier (Open-Meteo previous-runs, precipitation_previous_day1) scored against the archive (ERA5 reanalysis, hourly precipitation)",
+ "caveat": "The archive is a reanalysis, itself modelled. No rain gauge is used here; the Hurghada 2016 replay on the basin page is the site's gauge-anchored check.",
+ "period": {
+  "from": "2026-12-12T00:00",
+  "to": "2026-12-25T23:00",
+  "days": 14
+ },
+ "thresholdMm": 0.1,
+ "locations": 27,
+ "locationDays": 378,
+ "hours": 9072,
+ "baseRate": 0.0144,
+ "contingency": {
+  "hits": 34,
+  "misses": 97,
+  "falseAlarms": 38,
+  "correctNegatives": 8903
+ },
+ "pod": 0.26,
+ "far": 0.528,
+ "csi": 0.201,
+ "hss": 0.328,
+ "wettest": [
+  {
+   "id": 3061846,
+   "hours": 336,
+   "hits": 8,
+   "misses": 13,
+   "falseAlarms": 5,
+   "observedHours": 21
+  },
+  {
+   "id": 4103404,
+   "hours": 336,
+   "hits": 7,
+   "misses": 6,
+   "falseAlarms": 4,
+   "observedHours": 13
+  },
+  {
+   "id": 4103405,
+   "hours": 336,
+   "hits": 6,
+   "misses": 7,
+   "falseAlarms": 3,
+   "observedHours": 13
+  },
+  {
+   "id": 4103406,
+   "hours": 336,
+   "hits": 1,
+   "misses": 9,
+   "falseAlarms": 1,
+   "observedHours": 10
+  },
+  {
+   "id": 3726184,
+   "hours": 336,
+   "hits": 2,
+   "misses": 7,
+   "falseAlarms": 4,
+   "observedHours": 9
+  }
+ ],
+ "computedAt": "2026-12-26T00:27:23.131Z"
+}
