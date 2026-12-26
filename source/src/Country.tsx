@@ -60,6 +60,7 @@ const T = {
     cloudLine: 'سحب · إطار {t}، {ago}',
     credit: 'EUMETSAT / H-SAF',
     basinsLine: 'الأحواض · {n} حوضًا، تصبّ في هذا البلد أو تعبره',
+    basinsNone: 'لا أحواض وادٍ لهذا البلد في هذه البيانات · المناطق وقراءتها والأمطار المرصودة على الخريطة تبقى كما هي.',
     basinsDropped: 'أُسقط {n} من أصغرها ليبقى حجم الخريطة محتملًا',
     basinsLoading: 'جارٍ رسم الأحواض…',
     gridNone: 'نموذج هذا البلد لم يُبنَ بعد، فالأرقام هنا قراءة المزوّد لا توقّع النموذج.',
@@ -86,6 +87,7 @@ const T = {
     cloudLine: 'cloud · frame {t}, {ago}',
     credit: 'EUMETSAT / H-SAF',
     basinsLine: 'Basins · {n}, draining into or through this country',
+    basinsNone: 'No wadi basins for this country in this data · the regions, their readings and the observed rain on the map stay as they are.',
     basinsDropped: '{n} of the smallest left out to keep the map light',
     basinsLoading: 'Drawing the basins…',
     gridNone: 'The model is not built for this country yet, so these are the provider readings, not the model forecast.',
@@ -371,7 +373,10 @@ export function Country({ rec, lang }: { rec: CountryRec; lang: Lang }) {
           <div className="mk-ramp" aria-hidden="true"><i /><i /><i /><i /><i /></div>
           <p className="mk-cover">{t.scale}</p>
           {layer !== 'obs' && <p className="mk-credit" dir="ltr">{t.credit}</p>}
-          {basins && <p className="map-cap">{t.basinsLine.replace('{n}', String(basins.count))}{basins.dropped ? ` · ${t.basinsDropped.replace('{n}', String(basins.dropped))}` : ''}</p>}
+          {basins && basins.count > 0 && <p className="map-cap">{t.basinsLine.replace('{n}', String(basins.count))}{basins.dropped ? ` · ${t.basinsDropped.replace('{n}', String(basins.dropped))}` : ''}</p>}
+          {/* A country with no basins is a real case (islands, city states): a heading over an empty
+              list looks broken, so it says what it has not got and what still works on the page. */}
+          {basins && basins.count === 0 && <p className="map-cap">{t.basinsNone}</p>}
           {!basins && !basinsErr && <p className="map-cap">{t.basinsLoading}</p>}
           {!rec.grid && <p className="map-cap stale">{t.gridNone}</p>}
         </div>

@@ -91,7 +91,7 @@ export default function App() {
           <select
             className="pick"
             aria-label={lang === 'ar' ? 'البلد' : 'Country'}
-            value={ccSel || 'eg'}
+            value={abroad ? (rec?.cc ?? 'eg') : 'eg'}
             onFocus={() => setPicking(true)}
             onClick={() => setPicking(true)}
             onChange={(e) => { location.hash = 'c=' + e.target.value }}
@@ -121,7 +121,16 @@ export default function App() {
         : basin ? <Basin name={basin} lang={lang} />
           : basinId ? <BasinAny id={basinId} lang={lang} />
             : abroad
-              ? rec ? <Country rec={rec} lang={lang} /> : <Monitor lang={lang} />
+              ? !idx
+                // The country list is still in flight. Egypt must not be drawn here while it is:
+                // a shared Sudan link would show Egypt's numbers under Sudan's name for a moment.
+                ? <section className="monitor"><p className="state">{lang === 'ar' ? 'جارٍ تحميل البلد…' : 'Loading the country…'}</p></section>
+                : rec
+                  ? <Country rec={rec} lang={lang} />
+                  : <section className="monitor"><div className="mon-head">
+                      <h2>{lang === 'ar' ? 'هذا البلد ليس على الموقع بعد' : 'This country is not on the site yet'}</h2>
+                      <p className="mon-sub">{lang === 'ar' ? 'القائمة أعلى الصفحة تعرض البلدان المتاحة الآن.' : 'The list at the top of the page shows the countries available now.'}</p>
+                    </div></section>
               : <Monitor lang={lang} />}
 
 
