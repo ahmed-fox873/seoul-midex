@@ -68,19 +68,25 @@ if (!token) { console.error('\nGITHUB_TOKEN is not set'); process.exit(1) }
 // A failure names the country, the width and the pass, and stops the publish: nothing is uploaded,
 // so a broken layout cannot reach him by being published.
 const SWEEP_FILE = 'sweep.json'
-const NEEDED_WIDTHS = ['320', '412', '1280']
+const NEEDED_WIDTHS = [320, 412, 1280]
+// Every key the gate has to have covered for every country: each width as it comes, each width at
+// 125% and 150% browser zoom, and each width in a browser whose own minimum font size is 16 px.
+const NEEDED_KEYS = NEEDED_WIDTHS.flatMap((w) => [`${w}`, `${w}@125`, `${w}@150`, `${w}~minfont`])
+const totalCountries = (() => {
+  try { const j = JSON.parse(fs.readFileSync('public/countries/index.json', 'utf8')); return (j.countries || j).length } catch { return 0 }
+})()
 const freshSweep = () => {
   let r = null
   try { r = JSON.parse(fs.readFileSync(SWEEP_FILE, 'utf8')) } catch { return null }
-  const widths = (r.widths || []).map(String)
-  const covers = NEEDED_WIDTHS.every((w) => widths.includes(w))
+  const cov = r.coverage || {}
+  const covered = NEEDED_KEYS.filter((k) => (cov[k] || 0) >= totalCountries).length
   const recent = Date.now() - (r.at || 0) < 6 * 3600e3
-  if (r.build === build && covers && recent && (r.failures || []).length === 0) return r
+  if (r.build === build && covered === NEEDED_KEYS.length && recent && (r.failures || []).length === 0) return r
   return null
 }
 const prior = freshSweep()
 if (prior) {
-  console.log(`\nlayout gate: satisfied by ${SWEEP_FILE} — build ${prior.build}, widths ${prior.widths.join('/')}, ${prior.checks} checks, 0 failures`)
+  console.log(`\nlayout gate: satisfied by ${SWEEP_FILE} — build ${prior.build}, ${NEEDED_KEYS.length} keys × ${totalCountries} countries, ${prior.checks} checks, 0 failures`)
 } else {
   console.log('\nlayout gate: no valid result for this build, running the sweep (233 countries × 320/412/1280 × 5 passes) …')
   const sweep = spawnSync(process.execPath, ['scripts/sweep.mjs', '--out', SWEEP_FILE], { stdio: 'inherit' })
