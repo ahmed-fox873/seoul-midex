@@ -3176,6 +3176,7 @@ if (Q.get('pitch')) P.pitch = parseFloat(Q.get('pitch'));
 if (Q.get('lvl')) { P.lvl = parseInt(Q.get('lvl'), 10); P.y = P.lvl ? A.f1 : 0; }
 if (Q.get('eye')) P.eye = parseFloat(Q.get('eye'));
 const SHOT = Q.get('shot') === '1';
+const AUTO = parseInt(Q.get('auto') || '0', 10) || 0;
 if (SHOT) {
   document.body.classList.add('shot');
   P.bob = 0;
@@ -3198,6 +3199,9 @@ function loop(now) {
     adapt(dt);
   } else {
     P.y = heightAt(P.x, P.z);
+    /* ?auto=N holds the walk forward for N frames, so a headless run can
+       prove a stair is actually climbable */
+    if (AUTO && readyFrames < AUTO) { input.fz = 1; const d = $('#diag'); if (d) d.textContent = 'AUTO y=' + P.y.toFixed(2) + ' lvl=' + P.lvl + ' z=' + P.z.toFixed(1); }
     if (Q.get('mode') === 'walk') {
       setDollhouse(null);
       MODE.state = 'walk';
@@ -3209,7 +3213,7 @@ function loop(now) {
       setDollhouse(1);
       if (typeof filterRoomBtns === 'function') filterRoomBtns();
     }
-    modeUpdate(0);
+    modeUpdate(AUTO ? 1 / 60 : 0);
   }
   sky.position.set(camera.position.x, 0, camera.position.z);
   renderer.render(scene, camera);
