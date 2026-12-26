@@ -1499,16 +1499,54 @@ STOREYS.forEach((s, si) => {
     glazing(0.03, s.y + 1.18, -1.25, 1.6, 2.32, Math.PI / 2, 2, 2);
     glazing(A.W - 0.03, s.y + 1.18, -1.25, 1.6, 2.32, Math.PI / 2, 2, 2);
   }
-  // glazing, dark reflective from outside
+  // glazing: a drawn glass face, so a window reads as a window and not a hole.
+  // A flat metalness-0.9 plane with no map turned every first-floor window into
+  // a black rectangle from the courtyard, which reads as a missing wall.
+  const glassFace = (() => {
+    const c = document.createElement('canvas');
+    c.width = 128; c.height = 256;
+    const g = c.getContext('2d');
+    const grd = g.createLinearGradient(0, 0, 0, 256);
+    grd.addColorStop(0.00, '#b3c5d0');
+    grd.addColorStop(0.20, '#8b9ca7');
+    grd.addColorStop(0.44, '#63707a');
+    grd.addColorStop(0.70, '#454e56');
+    grd.addColorStop(1.00, '#2e353b');
+    g.fillStyle = grd; g.fillRect(0, 0, 128, 256);
+    // the sky, reflected as a slanted band across the upper half
+    g.save(); g.translate(64, 82); g.rotate(-0.5);
+    const band = g.createLinearGradient(-120, 0, 120, 0);
+    band.addColorStop(0, 'rgba(255,255,255,0)');
+    band.addColorStop(0.45, 'rgba(255,255,255,0.20)');
+    band.addColorStop(0.55, 'rgba(255,255,255,0.20)');
+    band.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = band; g.fillRect(-150, -44, 300, 88); g.restore();
+    // a hint of the room behind: floor and the top of a wall
+    g.fillStyle = 'rgba(216,199,172,0.15)';
+    g.fillRect(0, 214, 128, 42);
+    g.fillStyle = 'rgba(255,247,233,0.09)';
+    g.fillRect(0, 196, 128, 8);
+    // frame and mullions
+    g.strokeStyle = 'rgba(247,243,236,0.93)'; g.lineWidth = 7;
+    g.strokeRect(3.5, 3.5, 121, 249);
+    g.lineWidth = 4;
+    g.beginPath(); g.moveTo(64, 4); g.lineTo(64, 252); g.stroke();
+    g.beginPath(); g.moveTo(4, 150); g.lineTo(124, 150); g.stroke();
+    const t = new THREE.CanvasTexture(c);
+    t.anisotropy = 4;
+    return t;
+  })();
   const darkGlass = new THREE.MeshStandardMaterial({
-    color: 0x2a3138, metalness: 0.9, roughness: 0.12, envMapIntensity: 1.4,
+    map: glassFace, color: 0x7e878f, metalness: 0.30, roughness: 0.16, envMapIntensity: 1.1,
   });
+  const innerGlass = M.glass;
   UPPER_WIN.forEach((w) => {
     const ww = w.u1 - w.u0, hh = w.v1 - w.v0;
     const m = new THREE.Mesh(new THREE.PlaneGeometry(ww, hh), darkGlass);
     m.position.set((w.u0 + w.u1) / 2, s.y + (w.v0 + w.v1) / 2, 0.02);
     scene.add(m);
     const m2 = m.clone();
+    m2.material = innerGlass; // from inside, the opening shows sky, not the drawn face
     m2.position.z = AF - 0.02;
     m2.rotation.y = Math.PI;
     scene.add(m2);
@@ -1516,6 +1554,15 @@ STOREYS.forEach((s, si) => {
     const sur = meshOf(new THREE.BoxGeometry(ww + 0.14, 0.07, 0.08), M.travertine, { noCast: true });
     sur.position.set((w.u0 + w.u1) / 2, s.y + w.v1 + 0.02, -0.02);
     scene.add(sur);
+    // jambs and sill, so the opening has depth instead of being a hole in a wall
+    [-1, 1].forEach((sgn) => {
+      const j = meshOf(new THREE.BoxGeometry(0.07, hh + 0.07, 0.09), M.travertine, { noCast: true });
+      j.position.set((w.u0 + w.u1) / 2 + sgn * (ww / 2 + 0.02), s.y + (w.v0 + w.v1) / 2 + 0.02, -0.02);
+      scene.add(j);
+    });
+    const sill = meshOf(new THREE.BoxGeometry(ww + 0.14, 0.06, 0.10), M.travertine, { noCast: true });
+    sill.position.set((w.u0 + w.u1) / 2, s.y + w.v0 - 0.03, -0.03);
+    scene.add(sill);
   });
 });
 
