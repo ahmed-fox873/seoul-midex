@@ -2316,7 +2316,7 @@ STAIRZONES.push({ x0: BCX - 1.7, x1: BCX + 1.7, z0: -0.6, z1: 0.6, flat: BP, lvl
   const a2 = armchair(M.leather);
   place(a2, cx + 2.1, BFL, cz + 0.5, -Math.PI * 0.62);
   floorLamp(cx - 2.4, cz - 1.6, 1.5);
-  artwork(cx, BFL + 1.8, B.ZB + 0.16, 1.5, 1.0, 0, 'wash');
+  artwork(B.X + 0.18, BFL + 1.75, cz + 0.4, 1.5, 1.0, Math.PI / 2, 'wash');
   curtain(B.X + 1.6, BFL, B.ZB + 0.34, 0.95, B.g - 0.2);
   curtain(B.X + BWG - 1.6, BFL, B.ZB + 0.34, 0.95, B.g - 0.2);
   roomLight(cx, BG - 1.4, cz, 12, 0xffd2a4, 5.5);
@@ -2373,6 +2373,7 @@ MATSPEC.grass = { col: 'leafy_grass_col.webp', nrm: 'leafy_grass_nrm.webp', orm:
 M.grass = buildMaterial('grass', MATSPEC.grass);
 MATSPEC.paving = { col: 'marble_tiles_col.webp', nrm: 'marble_tiles_nrm.webp', orm: 'marble_tiles_orm.webp', tile: 1.9, tint: 0xe9e2d4, rough: 1.0 };
 M.paving = buildMaterial('paving', MATSPEC.paving);
+TILES.paving = 2.2; // the scan was tiling at 1 unit, which read as gravel up close
 
 const PLOT = { x0: -14, x1: 64, z0: 19, z1: -30 };
 
@@ -2473,12 +2474,33 @@ tree(-9.0, 3.0, 5.4, 1.2);
 /* ---- hedges and planters along the fronts ---- */
 function hedge(x0, z0, x1, z1, h) {
   const len = Math.hypot(x1 - x0, z1 - z0);
-  const g = new THREE.BoxGeometry(len, h, 0.75);
+  const ang = Math.atan2(z1 - z0, x1 - x0);
+  const ux = Math.cos(ang), uz = Math.sin(ang);
+  /* clipped core for the mass, then two passes of small faceted leaf clusters
+     over the top and the face, so at arm's length it is foliage, not a box */
+  const g = new THREE.BoxGeometry(len, h * 0.8, 0.58);
   worldUV(g, 0.9);
   const m = meshOf(g, M.foliage);
-  m.position.set((x0 + x1) / 2, h / 2, (z0 + z1) / 2);
-  m.rotation.y = -Math.atan2(z1 - z0, x1 - x0);
+  m.position.set((x0 + x1) / 2, h * 0.4, (z0 + z1) / 2);
+  m.rotation.y = -ang;
   scene.add(m);
+  const n = Math.max(6, Math.round(len / 0.42));
+  for (let i = 0; i < n; i++) {
+    const t = (i + 0.5) / n;
+    for (let k = 0; k < 3; k++) {
+      const rr = h * (0.17 + Math.random() * 0.1);
+      const cl = new THREE.Mesh(new THREE.IcosahedronGeometry(rr, 0), (i + k) % 3 ? M.leaf : M.leafDark);
+      cl.position.set(
+        x0 + ux * len * t + (Math.random() - 0.5) * 0.26,
+        h * (0.62 + k * 0.16 + Math.random() * 0.08),
+        z0 + uz * len * t + (Math.random() - 0.5) * 0.52
+      );
+      cl.rotation.set(Math.random(), Math.random(), Math.random());
+      cl.castShadow = true;
+      cl.receiveShadow = true;
+      scene.add(cl);
+    }
+  }
 }
 hedge(-2.0, 7.0, 4.6, 7.0, 0.7);
 hedge(9.9, 7.0, 18.5, 7.0, 0.7);
@@ -2517,6 +2539,24 @@ planter(3.9, 0.9, 1.6);
 planter(9.4, 0.9, 1.6);
 planter(28.4, 0.9, 2.0);
 planter(38.2, 0.9, 2.0);
+
+/* ---- the rear garden, seen through building B's back windows ---- */
+tree(25.0, -21.5, 5.6, 1.25);
+tree(38.5, -24.5, 6.4, 1.35);
+tree(31.5, -18.8, 4.4, 0.95);
+tree(45.0, -19.0, 5.0, 1.1);
+hedge(21.6, -26.4, 33.0, -26.4, 0.85);
+hedge(34.2, -26.4, 45.4, -26.4, 0.85);
+for (let i = 0; i < 14; i++) {
+  const x = 16 + i * 2.4 + (Math.random() - 0.5) * 1.4;
+  const z = -20.5 - Math.random() * 4.5;
+  const rr = 0.5 + Math.random() * 0.45;
+  const b = new THREE.Mesh(new THREE.IcosahedronGeometry(rr, 1), Math.random() > 0.5 ? M.leaf : M.leafDark);
+  b.position.set(x, rr * 0.8, z);
+  b.castShadow = false;
+  b.receiveShadow = false;
+  scene.add(b);
+}
 
 /* ---- what you see beyond the boundary ----
    a window with nothing behind it reads as stripes: ground, wall, sky.
