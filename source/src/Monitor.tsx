@@ -193,6 +193,7 @@ const COPY = {
     keyDots: 'النقطة البيضاء: مطر في هذا الإطار · المسها لترى ما يسقط عندها',
     dotScale: 'مقياس الإطار',
     nowcastLabel: 'الساعتان القادمتان · نموذج',
+    accLine: 'دقة التوقع: CSI {csi} · إنذار كاذب {far} · {n} موقع-يوم',
     dotBelow: 'أقل من 0.1',
     mapNote: 'الخريطة: أمطار مرصودة من الأقمار، وأحواض ملوّنة بتوقّع النموذج. لا تُقارن الأرقام رقمًا برقم، ولا يعني بقعة مطر على الصورة أن الرقم بجانبها خطأ: الصورة قمر يرصد سحابة على نحو عشرة كيلومترات في نصف ساعة، والرقم تقدير نموذج لحوض كامل في ساعة؛ أداة مختلفة، وقد يختلفان ولا يكون أيّهما معطوبًا.',
     basinsAll: '{k} منها لها اسم على الخريطة',
@@ -227,6 +228,7 @@ const COPY = {
     keyDots: 'White dot: rain in this frame · tap it to see what is falling there',
     dotScale: 'frame scale',
     nowcastLabel: 'Next two hours · model',
+    accLine: 'Forecast accuracy: CSI {csi} · false alarms {far} · {n} location-days',
     dotBelow: 'below 0.1',
     mapNote: 'Map: rain observed by satellite, and basins coloured by the model forecast. They are not compared number for number, and a rain blob on the picture does not mean the figure beside it is wrong: the picture is a satellite seeing cloud about ten kilometres across, every half hour, and the figure is a model estimate for a whole basin over an hour. Different instruments, and they can differ without either being broken.',
     basinsAll: '{k} of them named on the map',
@@ -332,6 +334,21 @@ export type GovRow = PointNow & { rain: PointRain | null }
 /** The next two hours at fifteen-minute steps, from the model, not from a satellite. It is the only
  *  thing on the page that is genuinely current for Egypt, and it is labelled as a forecast so it is
  *  never mistaken for the observed frame beside it. */
+/** The measured accuracy, as one line: the same numbers the method page explains, no explanation
+ *  here. Read from the published file the refresh script writes. */
+function useHindcast() {
+  const [acc, setAcc] = useState<{ csi: number | null; far: number | null; locationDays: number } | null>(null)
+  useEffect(() => {
+    let alive = true
+    fetch('hindcast.json', { cache: 'no-cache' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j) => { if (alive && j) setAcc(j) })
+      .catch(() => { /* no measured number is better than an invented one */ })
+    return () => { alive = false }
+  }, [])
+  return acc
+}
+
 function useNowcast() {
   const [rows, setRows] = useState<{ t: string; mm: number }[] | null>(null)
   useEffect(() => {
@@ -473,6 +490,7 @@ export function Monitor({ lang }: { lang: Lang }) {
   const govs = useGovReadings()
   useSky()
   const nowcast = useNowcast()
+  const acc = useHindcast()
   const frame = useSatelliteFrame()
   // The animation: the newest frame GIBS actually has, then the five before it at the data's own
   // 30-minute step. Built from the probe's `layer-time-actual`, never from the clock, because the
@@ -1039,6 +1057,12 @@ export function Monitor({ lang }: { lang: Lang }) {
           )}
           <p className="mk-cover">{t.keyBasin}</p>
           <p className="map-cap">{fcLine}{' '}<span dir="ltr">·</span> {t.basinsAll.replace('{n}', String(BASINS.length)).replace('{k}', String(NAMED_DRAWN))}</p>
+          {acc && acc.csi !== null && (
+            <p className="map-cap acc">{t.accLine
+              .replace('{csi}', `${(acc.csi * 100).toFixed(0)}${lang === 'ar' ? '٪' : '%'}`)
+              .replace('{far}', `${acc.far === null ? '—' : (acc.far * 100).toFixed(0) + (lang === 'ar' ? '٪' : '%')}`)
+              .replace('{n}', String(acc.locationDays))}</p>
+          )}
           {grid?.stale && (
             <p className="map-cap stale">{t.gridCached.replace('{t}', stamp(grid.v.readAt, lang)).replace('{d}', agoWords(grid.ageMs, lang))}</p>
           )}
