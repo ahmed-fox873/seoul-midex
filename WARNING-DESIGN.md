@@ -72,7 +72,51 @@ The list at that threshold is unmistakably right, and it includes the city that 
 رأس غارب (Ras Gharib, 820 m relief, 1,479 km²), العين السخنة (Ain Sokhna, 882 m), موط in Dakhla
 (177 m), قارة أم الصغير (284 m), قور حمرا (184 m).
 
-## 4. What the page does with 577
+### The relief distribution, the same way
+
+Relief across each sampled catchment (highest minus lowest sampled point of the basin polygon, not of
+the settlement's own cell — a village at the mouth of a steep wadi stands on flat ground and would
+pass a cell test that means nothing):
+
+| Relief over the catchment | Sampled basins |
+|---|---|
+| under 50 m | 120 |
+| 50–100 m | 156 |
+| 100–200 m | 130 |
+| 200–400 m | 55 |
+| over 400 m | 18 |
+| median 141 m, p75 282 m, max 1,860 m | |
+
+Settlements surviving both conditions, by relief floor:
+
+| Relief floor | Settlements | Kinds |
+|---|---|---|
+| 50 m | 82 | 1 city, 11 towns, 65 villages, 5 hamlets |
+| **100 m** | **71** | **1 city, 8 towns, 57 villages, 5 hamlets** |
+| 150 m | 23 | 1 city, 3 towns, 17 villages, 2 hamlets |
+| 200 m | 13 | 1 city, 2 towns, 8 villages, 2 hamlets |
+
+100 m is the floor taken: it is below the median catchment relief, it keeps the city that actually
+flooded, and it drops the Delta and valley polygons that are flat by nature.
+
+## 3b. The scope, stated because it is narrower than it sounds
+
+**The Delta is not covered.** HydroBASINS models a flat delta as terminal polygons: Alexandria's
+level-7 basin has 904 km² and nothing upstream, Mansoura's 2,204 and nothing upstream. So this
+machinery has no upstream set to warn from in the Delta, and the Delta is where most Egyptians live
+and where the flooding that makes the news happens. The page must never imply a Delta city is being
+watched. A Delta treatment is a separate piece of work — pluvial and drainage flooding inside a flat
+city, driven by rainfall intensity and drainage capacity, not by an upstream catchment — and it is
+named here as such rather than smuggled into this one.
+
+**Cairo is explicitly outside.** Cairo's level-7 basin has 1,247 basins and 3,045,520 km² above it:
+that is the whole Nile, not a wadi, and a warning at that scale means nothing. Cairo is excluded by
+rule, not by accident.
+
+What the warning covers, in one sentence: **wadi towns with a real catchment and real relief.** That
+is narrower than "every city on a wadi", and it is the version the data supports.
+
+## 4. What the page does with 71
 
 Warning is computed for all of them. Listing all of them is useless, so:
 
@@ -81,6 +125,16 @@ Warning is computed for all of them. Listing all of them is useless, so:
 - **anything currently in warning appears regardless of rank**, so a village whose wadi is raining
   right now is never hidden behind a popularity list;
 - one line underneath: **watched but not listed: N** — the honest count of the rest.
+
+What the page says about the places outside, in the fewest words that are still true:
+
+- the block is headed «الوديان · 71 مكانًا مراقبًا» (wadis · 71 places watched), so its scope is in its
+  own title and nobody reads it as a national flood warning;
+- Cairo carries one line where a city list would put it: «القاهرة على النيل، لا على وادٍ» (Cairo is on
+  the Nile, not on a wadi), and no warning badge;
+- the Delta is named once on the method page, in one sentence: this warning does not cover it, and why;
+- a place that is not watched is never shown as dry. It is absent, and the count line says how many
+  are absent.
 
 Population is used only where the settlement record carries it. In the Egyptian file most records do
 not, so those are ranked by upstream area alone and population is printed as unknown. Nothing is
