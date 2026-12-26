@@ -37,8 +37,20 @@ const run = (script, out) => {
 }
 
 if (!noMet) run('met.mjs', path.join(TMP, 'weather.json'))
-run('grid.mjs', path.join(TMP, 'forecast-grid.json'))
-run('wadis.mjs', path.join(TMP, 'wadis.json'))
+// The grid is the one step that can refuse on a quota floor, and when it refuses it writes nothing:
+// the published grid then stays as it is and its age line on the page tells the truth. That refusal
+// must not take the rest of the run with it — a good weather reading was being thrown away because
+// the grid could not be rebuilt, which is the opposite of "publish nothing unless it is right".
+try {
+  run('grid.mjs', path.join(TMP, 'forecast-grid.json'))
+} catch (e) {
+  console.log(`  grid: refused or failed, the published grid stays as it is (${String(e.message).split('\n')[0].slice(0, 160)})`)
+}
+try {
+  run('wadis.mjs', path.join(TMP, 'wadis.json'))
+} catch (e) {
+  console.log(`  basins: failed, the published wadis.json stays as it is (${String(e.message).split('\n')[0].slice(0, 160)})`)
+}
 // No provider limit and no account: one capability request says which Meteosat frame exists.
 run('cloud-frame.mjs')
 // The observed rain rate, same service and same rule: the newest time the capability document holds.
