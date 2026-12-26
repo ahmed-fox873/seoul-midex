@@ -3157,6 +3157,7 @@ function loop(now) {
       MODE.state = 'overview';
       MODE.floor = 1;
       setDollhouse(1);
+      if (typeof filterRoomBtns === 'function') filterRoomBtns();
     }
     modeUpdate(0);
   }
@@ -3332,7 +3333,7 @@ const fBtns = [0, 1].map((f) => {
   floorBar.appendChild(b);
   return b;
 });
-roomBar.appendChild(floorBar);
+$('#floors').appendChild(floorBar);
 
 // two houses: the room buttons belong to whichever one is showing
 const houseBar = document.createElement('div');
@@ -3354,10 +3355,7 @@ $('#houses').appendChild(houseBar);
 function setHouse(h) {
   CUR_HOUSE = h;
   hBtns.forEach((b) => b.classList.toggle('on', b.dataset.house === h));
-  roomBar.querySelectorAll('button[data-id]').forEach((b) => {
-    const r = ROOMS.filter((x) => x.id === b.dataset.id)[0];
-    b.style.display = (r && r.house === h) ? '' : 'none';
-  });
+  filterRoomBtns();
   floorBar.style.display = 'flex';
   if (MODE.state === 'overview') {
     setDollhouse(0);
@@ -3427,9 +3425,17 @@ function flyTo(target, then) {
   roomBar.querySelectorAll('button').forEach((b) => b.classList.remove('on'));
 }
 
+function filterRoomBtns() {
+  roomBar.querySelectorAll('button[data-id]').forEach((b) => {
+    const r = ROOMS.filter((x) => x.id === b.dataset.id)[0];
+    b.style.display = r && r.house === CUR_HOUSE && r.lvl === MODE.floor ? '' : 'none';
+  });
+}
+
 function showFloor(f) {
   MODE.floor = f;
   fBtns.forEach((b) => b.classList.toggle('on', Number(b.dataset.floor) === f));
+  filterRoomBtns();
   if (MODE.state === 'overview') {
     setDollhouse(f);
     const c = overCam(f);
