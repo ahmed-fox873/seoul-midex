@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import catchments from './data/catchments.json'
@@ -18,7 +18,7 @@ import { fetchForecastGrid, fetchWadiSeries, gridValueAt, fetchPointNow, fetchPo
 import { provider } from './lib/weather'
 import { agoWords, stamp } from './lib/time'
 import { live, requestLive, subscribeLive, type LiveState } from './lib/live'
-import { IMERG_TILES, useSatelliteFrame } from './lib/sat'
+import { IMERG_TILES, useSatelliteFrames } from './lib/sat'
 
 type Lang = 'ar' | 'en'
 type Town = { hybas_id: number; area_km2: number; ring: Ring }
@@ -194,6 +194,7 @@ const COPY = {
     frameAt: 'إطار {t}، {ago}', frameLatest: 'آخر إطار متاح',
     keyBasin: 'حوض: 24 ساعة قادمة · ○ مدينة',
     play: 'حرّك المطر', pause: 'أوقف', framesLoading: 'تحميل صور المطر · {k} من {n}',
+    noFrames: 'لا صورة مطر متاحة الآن · لا نعرض صورة فارغة باسم إطار',
     keyDots: 'النقطة البيضاء: مطر في هذا الإطار · المسها لترى ما يسقط عندها',
     dotScale: 'مقياس الإطار',
     nowcastLabel: 'الساعتان القادمتان · نموذج',
@@ -236,6 +237,7 @@ const COPY = {
     frameAt: 'frame {t}, {ago}', frameLatest: 'latest available frame',
     keyBasin: 'Basin: next 24 h · ○ town',
     play: 'Play the rain', pause: 'Pause', framesLoading: 'Loading the rain frames · {k} of {n}',
+    noFrames: 'No rain frame is available now · an empty picture is not shown as a frame',
     keyDots: 'White dot: rain in this frame · tap it to see what is falling there',
     dotScale: 'frame scale',
     nowcastLabel: 'Next two hours · model',
@@ -476,11 +478,15 @@ export function Monitor({ lang }: { lang: Lang }) {
   useSky()
   const nowcast = useNowcast()
   const acc = useHindcast()
-  const frame = useSatelliteFrame()
-  // The animation: the newest frame GIBS actually has, then the five before it at the data's own
-  // 30-minute step. Built from the probe's `layer-time-actual`, never from the clock, because the
-  // newest frame is hours behind and a frame that does not exist answers 404.
-  const [frames, setFrames] = useState<string[]>([])
+  // The animation: the newest frames GIBS really holds, each one confirmed by a tile of its own. The
+  // hook walks back from the advertised newest time and keeps only the frames that answer, so the
+  // page can never print a frame time over an empty map — which is what it did on 26 December, when
+  // one frame of four had not been published yet and the loop waited for all four.
+  const { frames: satFrames, state: framesState } = useSatelliteFrames(FRAME_COUNT, FRAME_STEP_MS)
+  // A frame whose tiles answer 404 after the probe is dropped here rather than holding the loop.
+  const [dropped, setDropped] = useState<string[]>([])
+  const frames = useMemo(() => satFrames.filter((t) => !dropped.includes(t)), [satFrames, dropped])
+  const frame = frames.length ? frames[frames.length - 1] : null
   const [idx, setIdx] = useState(0)
   const [playing, setPlaying] = useState(false)
   const [ready, setReady] = useState(false)
@@ -521,16 +527,11 @@ export function Monitor({ lang }: { lang: Lang }) {
   const [tap, setTap] = useState<{ lat: number; lon: number; rate: number; frame: string | null; near: string | null } | null>(null)
   const dotLayer = useRef<L.LayerGroup | null>(null)
   useEffect(() => {
-    if (!frame) return
-    const latest = Date.parse(frame)
-    const out: string[] = []
-    for (let i = FRAME_COUNT - 1; i >= 0; i--) out.push(new Date(latest - i * FRAME_STEP_MS).toISOString().replace(/\.000Z$/, 'Z'))
-    setFrames(out)
-    setIdx(out.length - 1)
+    setIdx(frames.length ? frames.length - 1 : 0)
     setReady(false)
     setLoadedCount(0)
     setPlaying(false)
-  }, [frame])
+  }, [frames])
 
   // Every frame's tiles are requested up front, at zero opacity, and the loop is not allowed to
   // start until each layer reports its tiles in. Playing while frames were still arriving is exactly
@@ -556,6 +557,14 @@ export function Monitor({ lang }: { lang: Lang }) {
           loaded++
           setLoadedCount(loaded)
           if (loaded >= frames.length) setReady(true)
+        })
+        // A frame whose tiles answer 404 is not a frame: drop it and keep the rest.
+        layer.on('tileerror', () => {
+          if (!alive) return
+          rainLayers.current.delete(t)
+          const mm = map.current
+          if (mm && mm.hasLayer(layer as L.Layer)) mm.removeLayer(layer as L.Layer)
+          setDropped((d) => (d.includes(t) ? d : [...d, t]))
         })
       }
       if (!m.hasLayer(layer)) layer.addTo(m)
@@ -1205,6 +1214,7 @@ export function Monitor({ lang }: { lang: Lang }) {
               : cloud ? t.cloudLine.replace('{t}', stamp(cloud.time, lang)).replace('{ago}', agoWords(Date.now() - Date.parse(cloud.time), lang)) : ''}</p>
           {layer === 'rain' && <p className="mk-cover">{t.keyDots}</p>}
           {layer === 'rain' && frames.length > 1 && !ready && <p className="mk-cover">{t.framesLoading.replace('{k}', String(loadedCount)).replace('{n}', String(frames.length))}</p>}
+          {layer === 'rain' && framesState === 'none' && <p className="mk-cover stale">{t.noFrames}</p>}
           {layer === 'rain' && frames.length > 1 && ready && (
             <button className="mk-play" onClick={() => setPlaying((p) => !p)} aria-pressed={playing}>
               <span aria-hidden="true">{playing ? '❙❙' : '▶'}</span> {playing ? t.pause : t.play}
