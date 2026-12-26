@@ -3,7 +3,7 @@ import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import catchments from './data/catchments.json'
 import travel from './data/travel.json'
-import basinsData from './data/basins-map.json'
+import basinsData from './data/basins-eg-ids.json'
 import centres from './data/basin-centres.json'
 import basinNames from './data/basin-names.json'
 import GOVS from './data/govs-points.json'
@@ -22,7 +22,7 @@ import { IMERG_TILES, useSatelliteFrame } from './lib/sat'
 
 type Lang = 'ar' | 'en'
 type Town = { hybas_id: number; area_km2: number; ring: Ring }
-type Basin = { id: number; area: number; rings: [number, number][][] }
+type Basin = { id: number; area: number }
 type Centre = { id: number; lat: number; lon: number; a: number }
 type Gov = { id: number; ar: string; en: string; lat: number; lon: number }
 
@@ -786,6 +786,7 @@ export function Monitor({ lang }: { lang: Lang }) {
   const el = useRef<HTMLDivElement | null>(null)
   const map = useRef<L.Map | null>(null)
   const basinLayers = useRef<L.Polygon[]>([])
+  const settleRef = useRef<(() => void) | null>(null)
   const basinGroup = useRef<L.LayerGroup | null>(null)
   const basinLabelGroup = useRef<L.LayerGroup | null>(null)
   const govGroup = useRef<L.LayerGroup | null>(null)
@@ -824,41 +825,6 @@ export function Monitor({ lang }: { lang: Lang }) {
     }).addTo(m)
     // The rain layer is added by the frame effects below, one frame at a time.
 
-
-    const polys: L.Polygon[] = []
-    for (const b of BASINS) {
-      const rings = b.rings.map((r) => r.map(([x, y]) => [y, x] as [number, number]))
-      // Every basin is drawn, and it has to be visible as a basin: at 0.6 px and 0.55 opacity on a
-      // dark basemap the national layer was invisible and only the five detailed wadis showed, which
-      // is the question he asked ("why are three basins different from the rest").
-      const p = L.polygon(rings, {
-        color: '#7E9BA8',
-        weight: 0.75,
-        opacity: 0.62,
-        fillColor: '#63B3D0',
-        fillOpacity: 0.1,
-        interactive: true,
-      }).addTo(basinGroup.current as L.LayerGroup)
-      p.on('click', () => { location.hash = `b=${b.id}` })
-      polys.push(p)
-    }
-    basinLayers.current = polys
-
-    // A name goes on its basin: no dot, no leader line. Every named basin gets one; the declutter
-    // below decides how many can be read at the current zoom, biggest basin first.
-    for (const c of CENTRES) {
-      const n = NAMES.get(c.id)
-      if (!n) continue
-      if (!LABEL_NAME(c.id)) continue
-      const label = lang === 'ar' ? n.ar || n.name : n.name
-      const basin = BASINS.find((bb) => bb.id === c.id)
-      const [lon, lat] = basin ? interiorPoint(basin.rings, c.lon, c.lat) : [c.lon, c.lat]
-      const marker = L.marker([lat, lon], {
-        icon: L.divIcon({ className: 'basinlabel', html: `<span>${label}</span>`, iconSize: [0, 0] }),
-        interactive: false,
-      }).addTo(basinLabelGroup.current as L.LayerGroup)
-      labels.current.push({ marker, area: c.a, at: L.latLng(lat, lon) })
-    }
 
     // Egypt's governorates carry their names the way every other country's provinces do: on the
     // polygon, in Arabic, largest first, dropped when they would land on a name already placed. The
@@ -1010,6 +976,8 @@ export function Monitor({ lang }: { lang: Lang }) {
       settleTimers.length = 0
       for (let i = 1; i <= 8; i++) settleTimers.push(window.setTimeout(declutter, i * 220))
     }
+    // The basin outlines arrive after this effect has run, so their names need the same pass.
+    settleRef.current = settle
     // Neighbours now share their boundary coordinates exactly, so no seam has to be covered by a
     // stroke. The line only thickens a little at close zoom, where a hairline outline disappears
     // under a phone's pixel grid, and the fill firms up so a basin reads as an area and not an
@@ -1042,6 +1010,59 @@ export function Monitor({ lang }: { lang: Lang }) {
     }
   }, [])
 
+  // The basin outlines are 245 kB of geometry that most visits never look at: the layer is off by
+  // default, so the file is asked for the first time the reader switches «أحواض» on, and never
+  // before. The page keeps the ids and the areas, which the numbers need; the shapes wait.
+  const [rings, setRings] = useState<[number, number][][][] | null>(null)
+  const [ringsErr, setRingsErr] = useState(false)
+  useEffect(() => {
+    if (!basinsOn || rings || ringsErr) return
+    let alive = true
+    fetch('basins-eg.json', { cache: 'force-cache' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j) => { if (alive) { if (j?.basins) setRings(j.basins); else setRingsErr(true) } })
+      .catch(() => { if (alive) setRingsErr(true) })
+    return () => { alive = false }
+  }, [basinsOn, rings, ringsErr])
+
+  // The shapes are drawn once they arrive, in the same order as BASINS, so the colour pass below
+  // finds each polygon at its basin's index. The names go on with them, because a name is placed
+  // inside its own basin and that needs the shape.
+  useEffect(() => {
+    const m = map.current
+    if (!m || !rings || basinLayers.current.length) return
+    const close = m.getZoom() >= 7
+    const polys: L.Polygon[] = rings.map((rs, i) => {
+      const ringsXY = rs.map((r) => r.map(([x, y]) => [y, x] as [number, number]))
+      const p = L.polygon(ringsXY, {
+        color: '#7E9BA8',
+        weight: close ? 1.2 : 0.75,
+        opacity: close ? 0.7 : 0.62,
+        fillColor: '#63B3D0',
+        fillOpacity: close ? 0.14 : 0.1,
+        interactive: true,
+      }).addTo(basinGroup.current as L.LayerGroup)
+      p.on('click', () => { location.hash = `b=${BASINS[i].id}` })
+      return p
+    })
+    basinLayers.current = polys
+    for (const c of CENTRES) {
+      const n = NAMES.get(c.id)
+      if (!n) continue
+      if (!LABEL_NAME(c.id)) continue
+      const label = lang === 'ar' ? n.ar || n.name : n.name
+      const idx = BASINS.findIndex((b) => b.id === c.id)
+      const shape = idx >= 0 ? rings[idx] : null
+      const [lon, lat] = shape ? interiorPoint(shape, c.lon, c.lat) : [c.lon, c.lat]
+      const marker = L.marker([lat, lon], {
+        icon: L.divIcon({ className: 'basinlabel', html: `<span>${label}</span>`, iconSize: [0, 0] }),
+        interactive: false,
+      }).addTo(basinLabelGroup.current as L.LayerGroup)
+      labels.current.push({ marker, area: c.a, at: L.latLng(lat, lon) })
+    }
+    settleRef.current?.()
+  }, [rings, lang])
+
   // Colour every basin by its own next-24-hour total. The grid is the first source, because it is
   // one field for the whole country and it is a file the refresh job writes; the live per-basin
   // batch is the fallback for a build with no grid file. Either source colours the whole map, so a
@@ -1059,7 +1080,7 @@ export function Monitor({ lang }: { lang: Lang }) {
         color: '#5E7A85',
       })
     })
-  }, [basins.s, grid])
+  }, [basins.s, grid, rings])
 
   // The five detailed basins take their colour from their own 30-point series, the same number
   // their row in the table shows.
