@@ -818,6 +818,10 @@ export function Monitor({ lang }: { lang: Lang }) {
   useEffect(() => {
     if (!el.current || map.current) return
     const m = L.map(el.current, { zoomControl: false, attributionControl: true, scrollWheelZoom: false, preferCanvas: true })
+    // Leaflet 1.9.4 prefixes the attribution line with its own inline SVG flag and the word "Leaflet".
+    // On this page that lands between two real credits as a small blue-and-yellow glyph nobody can read
+    // and nothing explains. The prefix goes; every credit that stays is one a data licence requires.
+    m.attributionControl?.setPrefix(false)
     L.control.zoom({ position: 'topright' }).addTo(m)
     m.fitBounds([[21.9, 24.6], [32.4, 36.4]])
     // A pane of its own, under the basins: the rain is a backdrop, and a backdrop that paints over
