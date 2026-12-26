@@ -80,11 +80,11 @@ pass a cell test that means nothing):
 
 | Relief over the catchment | Sampled basins |
 |---|---|
-| under 50 m | 120 |
-| 50–100 m | 156 |
-| 100–200 m | 130 |
-| 200–400 m | 55 |
-| over 400 m | 18 |
+| under 50 m | 98 |
+| 50–100 m | 85 |
+| 100–200 m | 113 |
+| 200–400 m | 115 |
+| over 400 m | 68 |
 | median 141 m, p75 282 m, max 1,860 m | |
 
 Settlements surviving both conditions, by relief floor:
