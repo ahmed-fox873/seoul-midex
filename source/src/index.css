@@ -284,3 +284,11 @@ body{background:transparent}
   animation:sky-fall .9s linear infinite}
 @keyframes sky-fall{from{background-position:0 0}to{background-position:-26px 120px}}
 @media (prefers-reduced-motion:reduce){.sky-clouds i,.sky-rain{animation:none}}
+
+/* The next two hours at fifteen-minute steps: a forecast, drawn beside the observed frame and never
+   as it. Eight thin bars, no axes, no caption. */
+.nowcast{display:flex;align-items:flex-end;gap:7px;margin-top:7px}
+.nowcast .nc-k{font-family:var(--mono);font-size:9.5px;letter-spacing:.04em;color:#8f8778;white-space:nowrap}
+.nowcast .nc-bars{display:flex;align-items:flex-end;gap:2px;height:18px}
+.nowcast .nc-bars i{display:block;width:5px;background:#63b3d0;opacity:.85;border-radius:1px 1px 0 0}
+.nowcast .nc-v{font-family:var(--mono);font-size:9.5px;color:#c9c1b1;white-space:nowrap}
