@@ -2503,6 +2503,18 @@ roomLight(BCX, BG + 1.6, -1.2, 6, 0xffd2a4, 7);
   gp.position.set(BR + 1.72, BG + 1.0, -2.6);
   gp.rotation.y = Math.PI / 2;
   scene.add(gp);
+  /* tiled splashback, towel rail and a plant, so it is not a grey box */
+  const splash = meshOf(new THREE.BoxGeometry(2.6, 1.1, 0.05), M.travertine, { noCast: true });
+  splash.position.set(bx, BG + 0.95, -0.2);
+  scene.add(splash);
+  const rail = cyl(0.02, 0.02, 1.0, 10, M.brass, 0.4);
+  rail.rotation.z = Math.PI / 2;
+  rail.position.set(BR + 2.3, BG + 1.5, -3.42);
+  scene.add(rail);
+  const towel = meshOf(new THREE.BoxGeometry(0.9, 0.55, 0.06), M.white);
+  towel.position.set(BR + 2.3, BG + 1.2, -3.35);
+  scene.add(towel);
+  plant(B.X1 - 1.0, -2.9, 0.9, BG);
   roomLight(bx, B2 - 1.2, -2.2, 8, 0xffe6c8, 4.0);
   rug(1.8, 1.1, bx, -2.5, BG);
 }
