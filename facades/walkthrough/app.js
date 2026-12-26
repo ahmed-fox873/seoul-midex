@@ -2044,13 +2044,20 @@ const BCX = B.X + B.W / 2;  // centre line
   m.position.set(BCX, BP - 0.03, B.ZB / 2);
   scene.add(m);
 }
-{
-  const g = new THREE.BoxGeometry(B.W, 0.24, B.D);
+/* the first-floor slab, with a real opening over the stair */
+const BUX0 = B.X + BWG + 0.2, BUX1 = B.X + BWG + 1.8;   // stair run, against the tower's left wall
+const BUZ1 = -4.6, BUZ0 = -10.6;
+function bslab(x0, z0, x1, z1, y, th) {
+  const g = new THREE.BoxGeometry(Math.abs(x1 - x0), th, Math.abs(z1 - z0));
   worldUV(g, 2.2);
   const m = meshOf(g, M.plaster, { noCast: true });
-  m.position.set(BCX, BG - 0.12, B.ZB / 2);
+  m.position.set((x0 + x1) / 2, y - th / 2, (z0 + z1) / 2);
   scene.add(m);
 }
+bslab(B.X + 0.2, B.ZB + 0.2, BUX0, -0.2, BG, 0.24);
+bslab(BUX1, B.ZB + 0.2, B.X1 - 0.2, -0.2, BG, 0.24);
+bslab(BUX0, BUZ1, BUX1, -0.2, BG, 0.24);
+bslab(BUX0, B.ZB + 0.2, BUX1, BUZ0, BG, 0.24);
 
 /* front wall: arched entrance in the tower, three windows per wing */
 const B_WING_WIN = [];
@@ -2374,6 +2381,93 @@ STAIRZONES.push({ x0: BCX - 1.7, x1: BCX + 1.7, z0: -0.6, z1: 0.6, flat: BP, lvl
 
 /* a warm glow behind the upper glazing so the house is not dead at night */
 roomLight(BCX, BG + 1.6, -1.2, 6, 0xffd2a4, 7);
+
+
+/* ============================================================
+   the first floor, built for real: a stair, four walls, two rooms
+   ============================================================ */
+{
+  const n = 12, ris = B.g / n, tr = (BUZ1 - BUZ0) / n;
+  for (let i = 0; i < n; i++) {
+    const zc = BUZ1 - i * tr - tr / 2;
+    const top = BP + (i + 1) * ris;
+    const g = new THREE.BoxGeometry(BUX1 - BUX0, top - BP, tr + 0.02);
+    worldUV(g, 1.6);
+    const m = meshOf(g, M.travertine);
+    m.position.set((BUX0 + BUX1) / 2, BP + (top - BP) / 2, zc);
+    scene.add(m);
+  }
+  const pane = new THREE.Mesh(new THREE.PlaneGeometry(BUZ1 - BUZ0, 1.1), M.glass);
+  pane.position.set(BUX1 - 0.02, (BP + BG) / 2 + 0.75, (BUZ0 + BUZ1) / 2);
+  pane.rotation.y = Math.PI / 2;
+  scene.add(pane);
+  const hand = cyl(0.022, 0.022, BUZ1 - BUZ0, 10, M.brass, 0.4);
+  hand.rotation.x = Math.PI / 2;
+  hand.position.set(BUX1 - 0.02, BG + 0.28, (BUZ0 + BUZ1) / 2);
+  scene.add(hand);
+  STAIRZONES.push({ x0: BUX0, x1: BUX1, z0: BUZ0, z1: BUZ1, dir: 'z', from: BUZ1, to: BUZ0, y0: BP, y1: BG, lvl: 0 });
+}
+
+{
+  /* the upper walls stand on the slab, with the same window rhythm */
+  const winOpen = B_WING_WIN.map((cx) => ({ u0: cx - 0.675, u1: cx + 0.675, v0: 0.75, v1: 2.9 }));
+  addWall(B.X, 0, B.X1, 0, 0.35, B.u, winOpen, M.stucco, BG, { lvl: 1 });
+  addWall(B.X, B.ZB, B.X1, B.ZB, 0.35, B.u, [
+    { u0: 3.6, u1: 7.4, v0: 0.8, v1: 2.7 },
+    { u0: 17.5, u1: 21.3, v0: 0.8, v1: 2.7 },
+  ], M.stucco, BG, { lvl: 1 });
+  addWall(B.X, 0, B.X, B.ZB, 0.35, B.u, [], M.stucco, BG, { lvl: 1 });
+  addWall(B.X1, 0, B.X1, B.ZB, 0.35, B.u, [], M.stucco, BG, { lvl: 1 });
+  /* party walls to the tower, a doorway in each */
+  addWall(BL, 0, BL, B.ZB, 0.28, B.u, [{ u0: 5.4, u1: 7.6, v0: 0, v1: 2.4 }], M.plaster, BG, { lvl: 1 });
+  addWall(BR, 0, BR, B.ZB, 0.28, B.u, [{ u0: 5.4, u1: 7.6, v0: 0, v1: 2.4 }], M.plaster, BG, { lvl: 1 });
+  /* the deck that closes the storey and carries the roof terrace */
+  bslab(B.X + 0.2, B.ZB + 0.2, B.X1 - 0.2, -0.2, B2, 0.24);
+}
+
+/* landing at the top of the stair */
+{
+  rug(1.9, 3.0, BCX, -9.4, BG);
+  plant(BCX + 1.9, -11.6, 1.2, BG);
+  artwork(BCX + 2.6, BG + 1.5, -7.4, 0.9, 1.2, -Math.PI / 2, 'line');
+  roomLight(BCX, B2 - 1.2, -7.0, 10, 0xffd2a4, 5.0);
+}
+
+/* left wing upstairs: the main bedroom */
+{
+  const cx = B.X + BWG / 2;
+  rug(3.6, 3.0, cx, -7.6, BG);
+  const b1 = bed(2.2, 2.9);
+  place(b1, cx, BG, -10.6, 0);
+  place(nightstand(), cx - 1.5, BG, -11.6);
+  place(nightstand(), cx + 1.5, BG, -11.6);
+  tableLamp(cx - 1.5, BG + 0.46, -11.6);
+  const w1 = wardrobe(2.0, 2.2);
+  place(w1, B.X + 0.45, BG, -6.2, Math.PI / 2);
+  artwork(B.X + 0.18, BG + 1.6, -7.0, 1.5, 1.0, Math.PI / 2, 'wash');
+  plant(cx + 2.6, -5.2, 1.3, BG);
+  curtain(B.X + 1.6, BG, B.ZB + 0.34, 0.95, B.g - 0.2);
+  roomLight(cx, B2 - 1.2, -8.0, 12, 0xffd2a4, 5.5);
+  cove(B.X + 0.25, -0.25, BL - 0.25, B.ZB + 0.25, B2);
+}
+
+/* right wing upstairs: the second bedroom */
+{
+  const cx = BR + BWG / 2;
+  rug(3.4, 2.8, cx, -7.4, BG);
+  const b2 = bed(2.0, 2.7);
+  place(b2, cx, BG, -10.2, 0);
+  place(nightstand(), cx - 1.4, BG, -11.1);
+  place(nightstand(), cx + 1.4, BG, -11.1);
+  tableLamp(cx + 1.4, BG + 0.46, -11.1);
+  const w2 = wardrobe(1.9, 2.2);
+  place(w2, B.X1 - 0.45, BG, -5.8, -Math.PI / 2);
+  artwork(B.X1 - 0.18, BG + 1.6, -7.2, 1.3, 0.9, -Math.PI / 2, 'line');
+  plant(cx - 2.5, -4.8, 1.2, BG);
+  curtain(B.X1 - 1.6, BG, B.ZB + 0.34, 0.95, B.g - 0.2);
+  roomLight(cx, B2 - 1.2, -7.6, 12, 0xffd2a4, 5.5);
+  cove(BR + 0.25, -0.25, B.X1 - 0.25, B.ZB + 0.25, B2);
+}
 /* ============================================================
    the garden between and around the two houses
    ============================================================ */
@@ -2769,6 +2863,9 @@ function stairHeight(x, z) {
   for (let i = 0; i < STAIRZONES.length; i++) {
     const s = STAIRZONES[i];
     if (x >= s.x0 && x <= s.x1 && z >= s.z0 && z <= s.z1) {
+      /* a flat zone belongs to one storey only: otherwise the plinth under
+         building B would pull the walker back down from its first floor */
+      if (s.flat !== undefined && s.lvl !== undefined && s.lvl !== (P.lvl || 0)) continue;
       if (s.flat !== undefined) return s.flat;
       const t = s.dir === 'x' ? (x - s.from) / (s.to - s.from) : (z - s.from) / (s.to - s.from);
       const steps = Math.floor(clamp(t, 0, 0.999) * 11) + 1;
@@ -2781,7 +2878,11 @@ function stairHeight(x, z) {
 function heightAt(x, z) {
   const s = stairHeight(x, z);
   if (s !== null) return s;
-  return P.lvl === 1 ? A.f1 : 0;
+  if (P.lvl === 1) {
+    const inB = x >= B.X - 1 && x <= B.X1 + 1 && z >= B.ZB - 1 && z <= 1;
+    return inB ? BG : A.f1;
+  }
+  return 0;
 }
 
 /* ---------- collision ---------- */
@@ -2951,7 +3052,8 @@ function update(dt) {
   const target = heightAt(P.x, P.z);
   P.y = lerp(P.y, target, clamp(dt * 11, 0, 1));
   if (Math.abs(P.y - target) < 0.02) P.y = target;
-  P.lvl = P.y > A.f1 - 0.35 ? 1 : 0;
+  const inB2 = P.x >= B.X - 1 && P.x <= B.X1 + 1 && P.z >= B.ZB - 1 && P.z <= 1;
+  P.lvl = P.y > (inB2 ? BG : A.f1) - 0.35 ? 1 : 0;
 
   // head bob
   const moving = mag > 0.08 && Math.hypot(velX, velZ) > 0.25;
@@ -3045,7 +3147,7 @@ function loop(now) {
     modeUpdate(dt);
     adapt(dt);
   } else {
-    P.y = P.lvl ? A.f1 : 0;
+    P.y = heightAt(P.x, P.z);
     if (Q.get('mode') === 'walk') {
       setDollhouse(null);
       MODE.state = 'walk';
@@ -3141,7 +3243,7 @@ function stepClip(dt) {
   const k = easeInOut(clamp(CLIP_TWEEN.t, 0, 1));
   clipH = lerp(CLIP_TWEEN.from, CLIP_TWEEN.to, k);
   PL_UP.constant = clipH;
-  PL_UP1.constant = A.f1 + clipH;
+  PL_UP1.constant = (CUR_HOUSE === 'B' ? BG : A.f1) + clipH;
   if (CLIP_TWEEN.t >= 1) CLIP_TWEEN.active = false;
 }
 const SKIP_MATS = new Set(['grass', 'leafCard', 'soil', 'paving', 'bark', 'leaf', 'leafDark']
@@ -3171,7 +3273,7 @@ function setDollhouse(floor) {
   if (dollhouseFloor === floor) return;
   if (floor !== null && !CLIP_TWEEN.active) clipH = CLIP_Y;
   PL_UP.constant = clipH;
-  PL_UP1.constant = A.f1 + clipH;
+  PL_UP1.constant = (CUR_HOUSE === 'B' ? BG : A.f1) + clipH;
   dollhouseFloor = floor;
   const planes = floor === null ? null : floor === 0 ? [PL_UP] : [PL_UP1, PL_LO1];
   if (!clipTargets) clipTargets = collectClipTargets();
@@ -3196,12 +3298,14 @@ const ROOMS = [
   { id: 'bhall', label: 'مدخل', x: 33.4, z: -3.6, yaw: 0, pitch: -0.03, lvl: 0, base: BP, house: 'B' },
   { id: 'bsalon', label: 'الصالون', x: 30.0, z: -8.6, yaw: -0.35, pitch: -0.03, lvl: 0, base: BP, house: 'B' },
   { id: 'bdining', label: 'السفرة', x: 36.8, z: -8.4, yaw: 0.35, pitch: -0.03, lvl: 0, base: BP, house: 'B' },
+  { id: 'bmaster', label: 'غرفة النوم الرئيسية', x: 25.7, z: -8.6, yaw: 0, pitch: -0.03, lvl: 1, house: 'B' },
+  { id: 'bbed2', label: 'غرفة نوم ٢', x: 41.0, z: -8.4, yaw: 0, pitch: -0.03, lvl: 1, house: 'B' },
 ];
 ROOMS.forEach((r) => {
   if (r.house === undefined) r.house = 'A';
   if (r.base === undefined) r.base = 0;
 });
-const roomY = (r) => (r.lvl ? A.f1 : 0) + r.base;
+const roomY = (r) => (r.lvl ? (r.house === 'B' ? BG : A.f1) : 0) + r.base;
 
 const roomBar = $('#rooms');
 const labelLayer = $('#labels');
@@ -3254,7 +3358,7 @@ function setHouse(h) {
     const r = ROOMS.filter((x) => x.id === b.dataset.id)[0];
     b.style.display = (r && r.house === h) ? '' : 'none';
   });
-  floorBar.style.display = h === 'A' ? 'flex' : 'none';
+  floorBar.style.display = 'flex';
   if (MODE.state === 'overview') {
     setDollhouse(0);
     const c = overCam(0);
@@ -3295,7 +3399,7 @@ const curOver = () => (CUR_HOUSE === 'B' ? OVER_B : OVER);
 
 function overCam(floor) {
   const o = curOver();
-  return { x: o.x, y: (o.y || 13.2) + (floor ? A.f1 : 0), z: o.z, yaw: o.yaw, pitch: o.pitch };
+  return { x: o.x, y: (o.y || 13.2) + (floor ? (CUR_HOUSE === 'B' ? BG : A.f1) : 0), z: o.z, yaw: o.yaw, pitch: o.pitch };
 }
 
 function easeInOut(t) {
@@ -3459,7 +3563,7 @@ function modeUpdate(dt) {
   stepClip(dt);
   if (MODE.state === 'overview') {
     const o = curOver();
-    camera.position.set(o.x, (o.y || 13.2) + (MODE.floor ? A.f1 : 0), o.z);
+    camera.position.set(o.x, (o.y || 13.2) + (MODE.floor ? (CUR_HOUSE === 'B' ? BG : A.f1) : 0), o.z);
     camera.rotation.y = o.yaw;
     camera.rotation.x = o.pitch;
     camera.rotation.z = 0;
@@ -3514,7 +3618,7 @@ if (Q.get('mode') === 'walk') {
   P.yaw = parseFloat(Q.get('yaw') || 0) || 0;
   P.pitch = parseFloat(Q.get('pitch') || 0) || 0;
   const hB = houseAt(P.x) === 'B';
-  P.y = (P.lvl ? A.f1 : 0) + (hB ? BP : 0);
+  P.y = (P.lvl ? (hB ? BG : A.f1) : 0) + (hB && !P.lvl ? BP : 0);
   CUR_HOUSE = hB ? 'B' : 'A';
   setHouse(CUR_HOUSE);
   setDollhouse(null);
