@@ -1,0 +1,26 @@
+<!doctype html><html><head><meta charset="utf-8"><title>phone</title>
+<style>html,body{margin:0;background:#1a1a1a}iframe{width:390px;height:844px;border:0;display:block}</style></head>
+<body>
+<iframe id="f"></iframe>
+<script>
+const q = new URLSearchParams(location.search).get('q') || '';
+document.getElementById('f').src = './?' + q;
+let tries = 0;
+const iv = setInterval(function () {
+  tries++;
+  try {
+    const d = document.getElementById('f').contentDocument;
+    const p = d && d.getElementById('png');
+    if (p && p.textContent.length > 1000) {
+      const el = document.createElement('div');
+      el.id = 'png'; el.style.display = 'none'; el.textContent = p.textContent;
+      document.body.appendChild(el);
+      const t = d.title;
+      document.title = 'OK ' + t;
+      clearInterval(iv);
+    }
+  } catch (e) {}
+  if (tries > 400) clearInterval(iv);
+}, 120);
+</script>
+</body></html>
