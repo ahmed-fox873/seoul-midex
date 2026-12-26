@@ -36,6 +36,10 @@ const EXTRA = [
   { path: 'sky.json', local: 'public/sky.json' },
   { path: 'weather.json', local: 'public/weather.json' },
   { path: 'hindcast.json', local: 'public/hindcast.json' },
+  { path: 'forecast-grid.json', local: 'public/forecast-grid.json' },
+  // Which Meteosat frame the cloud layer may ask for: the service returns an empty image for a time
+  // it does not hold, so the newest time has to be read from its own capability document.
+  { path: 'cloud.json', local: 'public/cloud.json' },
 ]
 // The per-basin outlines: 20 shards, fetched one at a time only when a basin page opens.
 for (const f of fs.readdirSync('public/basin-outlines')) {

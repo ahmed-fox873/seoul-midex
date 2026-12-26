@@ -7,7 +7,15 @@
 //
 // The multi-point endpoint takes a comma-separated list of coordinates and answers with an array of
 // objects, one per point, in order. Measured 24 Dec 2026: 400 points in one request, 561 kB, 0.2 s;
-// 800 points is HTTP 414 (URI too long). So the grid is cut into batches of 400.
+// 800 points is HTTP 414 (URI too long). So the grid is cut into batches of 400 — six HTTP requests
+// for the whole country.
+//
+// Batching saves requests, not quota. The provider counts each location as an API call against the
+// free tier's 10,000 a day, which is why six requests for this grid still cost about 2,100 calls, and
+// why eight builds a day (16,900) exhausted the day by mid-morning on 26 December — the 429 carried
+// X-RateLimit-Limit 10000, X-RateLimit-Remaining 0, X-RateLimit-Window 86400, Retry-After 49,802 s.
+// So the grid is rebuilt at most every --max-age-hours (default 6), four times a day, about 8,400
+// calls, and it stops rather than starts when the day's remaining budget is already thin.
 //
 // A batch that still fails after its retries stops the run without writing. The previous file stays
 // where it is, ages, and the page prints how old it is. A half-filled grid would colour half the
@@ -25,7 +33,13 @@ const LON0 = 24.5
 const LON1 = 36.5
 const BATCH = 400
 const BASE = 'https://api.open-meteo.com/v1/forecast'
-const OUT = process.argv[2] || 'public/forecast-grid.json'
+const OUT = process.argv[2] && !process.argv[2].startsWith('--') ? process.argv[2] : 'public/forecast-grid.json'
+const arg = (n, d) => { const i = process.argv.indexOf(n); return i > -1 ? Number(process.argv[i + 1]) : d }
+// How old the published grid may be before this run spends calls on it. The forecast model itself
+// only issues a new run every six hours, so a three-hourly refresh was paying twice for one run.
+const MAX_AGE_H = arg('--max-age-hours', 6)
+// Never start a build that would leave the day with nothing for visitors or for a later refresh.
+const QUOTA_FLOOR = arg('--quota-floor', 1500)
 const WAITS = [2000, 5000, 12000, 30000]
 // The provider throttles by the minute as well as the hour: measured 24 Dec 2026, six 400-point
 // requests back to back drew 429s after about 1,200 points. 25 s between batches keeps the run at
@@ -36,6 +50,7 @@ const nlat = Math.round((LAT1 - LAT0) / STEP) + 1
 const nlon = Math.round((LON1 - LON0) / STEP) + 1
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 
+let quotaLeft = null
 async function getJson(url, label) {
   for (let i = 0; ; i++) {
     let r
@@ -46,6 +61,8 @@ async function getJson(url, label) {
       await sleep(WAITS[i])
       continue
     }
+    const rem = Number(r.headers.get('x-ratelimit-remaining'))
+    if (Number.isFinite(rem)) quotaLeft = rem
     if (r.ok) return r.json()
     const retriable = r.status === 429 || r.status >= 500
     if (!retriable || i >= WAITS.length) throw new Error(`${label}: HTTP ${r.status} ${(await r.text()).slice(0, 120)}`)
@@ -56,8 +73,29 @@ async function getJson(url, label) {
   }
 }
 
+// Nothing to do when the published grid is still young: skip before spending a single call.
+if (MAX_AGE_H > 0) {
+  try {
+    const prev = JSON.parse(fs.readFileSync(OUT, 'utf8'))
+    const ageH = (Date.now() - Date.parse(prev.readAt)) / 3600e3
+    if (Number.isFinite(ageH) && ageH < MAX_AGE_H) {
+      console.log(`${OUT}: ${ageH.toFixed(1)} h old, younger than ${MAX_AGE_H} h — not rebuilt`)
+      process.exit(0)
+    }
+  } catch { /* no readable file: build one */ }
+}
+
 const pts = []
 for (let i = 0; i < nlat; i++) for (let j = 0; j < nlon; j++) pts.push([LAT0 + i * STEP, LON0 + j * STEP])
+
+// Each batch is kept on disk as soon as it lands, so a run that is cut short (a sandbox with a short
+// command limit, a closed laptop) resumes where it stopped instead of starting the provider's budget
+// again from zero. Batches older than two hours are refetched: a stale batch is not a reading.
+const CACHE = process.env.GRID_CACHE || '/tmp/seoul-grid-batches'
+fs.mkdirSync(CACHE, { recursive: true })
+const fresh = (f) => {
+  try { return Date.now() - fs.statSync(f).mtimeMs < 2 * 3600 * 1000 } catch { return false }
+}
 
 const totals = new Array(pts.length).fill(null)
 let hours = null
@@ -65,11 +103,23 @@ let modelTime = null
 const t0 = Date.now()
 
 for (let start = 0; start < pts.length; start += BATCH) {
+  if (quotaLeft !== null && quotaLeft < QUOTA_FLOOR) {
+    throw new Error(`stopping: the provider reports ${quotaLeft} calls left today, below the ${QUOTA_FLOOR} floor; the published grid stays as it is`)
+  }
   const batch = pts.slice(start, start + BATCH)
   const lat = batch.map((p) => p[0].toFixed(2)).join(',')
   const lon = batch.map((p) => p[1].toFixed(2)).join(',')
   const url = `${BASE}?latitude=${lat}&longitude=${lon}&hourly=precipitation&forecast_days=2&timezone=UTC`
-  const j = await getJson(url, `points ${start}-${start + batch.length - 1}`)
+  const cacheFile = path.join(CACHE, `b${start}.json`)
+  let j
+  let fetched = false
+  if (fresh(cacheFile)) {
+    j = JSON.parse(fs.readFileSync(cacheFile, 'utf8'))
+  } else {
+    fetched = true
+    j = await getJson(url, `points ${start}-${start + batch.length - 1}`)
+    fs.writeFileSync(cacheFile, JSON.stringify(j))
+  }
   const list = Array.isArray(j) ? j : [j]
   const times = list[0].hourly.time
   if (!hours) {
@@ -87,7 +137,8 @@ for (let start = 0; start < pts.length; start += BATCH) {
     totals[start + k] = Math.round(s * 100) / 100
   })
   console.error(`batch ${start / BATCH + 1}/${Math.ceil(pts.length / BATCH)}: ${batch.length} points`)
-  if (start + BATCH < pts.length) await sleep(GAP_MS)
+  // The gap is the provider's pace, so it is only owed for a batch we actually asked for.
+  if (fetched && start + BATCH < pts.length) await sleep(GAP_MS)
 }
 
 const out = {
@@ -99,6 +150,7 @@ const out = {
   grid: { lat0: LAT0, lon0: LON0, step: STEP, nlat, nlon },
   hours,
   totals,
+  quotaRemaining: quotaLeft,
 }
 
 fs.mkdirSync(path.dirname(OUT), { recursive: true })

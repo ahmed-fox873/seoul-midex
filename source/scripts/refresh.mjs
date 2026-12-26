@@ -39,6 +39,8 @@ const run = (script, out) => {
 if (!noMet) run('met.mjs', path.join(TMP, 'weather.json'))
 run('grid.mjs', path.join(TMP, 'forecast-grid.json'))
 run('wadis.mjs', path.join(TMP, 'wadis.json'))
+// No provider limit and no account: one capability request says which Meteosat frame exists.
+run('cloud-frame.mjs')
 
 for (const f of ['weather.json', 'forecast-grid.json', 'wadis.json']) {
   const p = path.join(TMP, f)
