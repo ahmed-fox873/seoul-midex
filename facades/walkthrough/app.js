@@ -2530,6 +2530,13 @@ M.grass = buildMaterial('grass', MATSPEC.grass);
 MATSPEC.paving = { col: 'marble_tiles_col.webp', nrm: 'marble_tiles_nrm.webp', orm: 'marble_tiles_orm.webp', tile: 1.9, tint: 0xe9e2d4, rough: 1.0 };
 M.paving = buildMaterial('paving', MATSPEC.paving);
 TILES.paving = 2.2; // the scan was tiling at 1 unit, which read as gravel up close
+/* the marble scan is noisy at a metre, so the courtyard uses the same
+   canvas-drawn large-format stone as the interiors, a shade cooler */
+M.paving = M.floorStone.clone();
+M.paving.color.set(0xd9d3c6);
+M.paving.roughness = 0.55;
+M.paving.envMapIntensity = 0.4;
+TILES.paving = 3.2;
 
 const PLOT = { x0: -14, x1: 64, z0: 19, z1: -30 };
 
