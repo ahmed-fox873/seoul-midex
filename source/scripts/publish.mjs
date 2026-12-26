@@ -35,6 +35,7 @@ const EXTRA = [
   // the scene shows this one with its age instead of going blank.
   { path: 'sky.json', local: 'public/sky.json' },
   { path: 'weather.json', local: 'public/weather.json' },
+  { path: 'hindcast.json', local: 'public/hindcast.json' },
 ]
 // The per-basin outlines: 20 shards, fetched one at a time only when a basin page opens.
 for (const f of fs.readdirSync('public/basin-outlines')) {
