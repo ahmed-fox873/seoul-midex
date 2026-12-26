@@ -57,8 +57,7 @@ for (const r of refs) {
 }
 
 const total = files.reduce((s, f) => s + fs.statSync(f.local).size, 0)
-const sent = files.filter((f) => !f.skip)
-console.log(`build ${build}: ${sent.length} files, ${(sent.reduce((n, f) => n + fs.statSync(f.local).size, 0) / 1024).toFixed(0)} kB`)
+console.log(`build ${build}: ${files.length} files in the manifest, ${(total / 1024).toFixed(0)} kB; readings are filtered below`)
 for (const f of files) console.log(`  ${f.path.padEnd(44)} ${(fs.statSync(f.local).size / 1024).toFixed(1)} kB`)
 if (dry) { console.log('\n--dry-run: nothing sent'); process.exit(0) }
 if (!token) { console.error('\nGITHUB_TOKEN is not set'); process.exit(1) }
