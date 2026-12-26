@@ -57,7 +57,8 @@ for (const r of refs) {
 }
 
 const total = files.reduce((s, f) => s + fs.statSync(f.local).size, 0)
-console.log(`build ${build}: ${files.length} files, ${(total / 1024).toFixed(0)} kB`)
+const sent = files.filter((f) => !f.skip)
+console.log(`build ${build}: ${sent.length} files, ${(sent.reduce((n, f) => n + fs.statSync(f.local).size, 0) / 1024).toFixed(0)} kB`)
 for (const f of files) console.log(`  ${f.path.padEnd(44)} ${(fs.statSync(f.local).size / 1024).toFixed(1)} kB`)
 if (dry) { console.log('\n--dry-run: nothing sent'); process.exit(0) }
 if (!token) { console.error('\nGITHUB_TOKEN is not set'); process.exit(1) }
@@ -87,8 +88,33 @@ const head = await gh('GET', `/repos/${OWNER}/${REPO}/git/ref/heads/${BRANCH}`)
 const baseSha = head.object.sha
 const baseCommit = await gh('GET', `/repos/${OWNER}/${REPO}/git/commits/${baseSha}`)
 
+// A reading can only be replaced by a newer one.
+//
+// This script runs from a clone, and the readings arrive on the branch through their own commits
+// (frames.mjs every 20 minutes, refresh.mjs every 3 hours). A clone that is behind the branch
+// therefore holds stale copies, and uploading them here is how this morning's 09:30Z frame was put
+// back over a 12:45Z one, and yesterday's governorate reading over today's. The page, the fonts and
+// the static JSON always go up; a reading goes up only when it is newer than the branch's copy.
+const READINGS = new Set(['cloud.json', 'rain-now.json', 'weather.json', 'forecast-grid.json', 'hindcast.json', 'sky.json'])
+const stampOf = (j) => j.readAt || j.time || ''
+for (const f of files) {
+  if (!READINGS.has(f.path)) continue
+  try {
+    const cur = await gh('GET', `/repos/${OWNER}/${REPO}/contents/${f.path}?ref=${BRANCH}`)
+    const remote = JSON.parse(Buffer.from(cur.content, 'base64').toString('utf8'))
+    const mine = JSON.parse(fs.readFileSync(f.local, 'utf8'))
+    if (stampOf(remote) && stampOf(remote) >= stampOf(mine)) {
+      console.log(`  keep the branch's ${f.path} (${stampOf(remote)}), not this clone's (${stampOf(mine)})`)
+      f.skip = true
+    }
+  } catch {
+    /* no copy on the branch: ours is the only one, so it goes up */
+  }
+}
+
 const tree = []
 for (const f of files) {
+  if (f.skip) continue
   const content = fs.readFileSync(f.local)
   const blob = await gh('POST', `/repos/${OWNER}/${REPO}/git/blobs`, {
     content: content.toString('base64'),
