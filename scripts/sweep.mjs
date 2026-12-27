@@ -356,6 +356,10 @@ if (OUT && !ONLY.length) {
   const shards = (same ? prev.shards || [] : []).filter((sh) => !(sh.ccs || []).some((c) => ccs.includes(c)))
   shards.push({ from: FROM || 0, to: (FROM || 0) + ccs.length - 1, ccs, at: Date.now(), checks: totalChecks, failures: totalFailures.length })
   shards.sort((a, b) => a.from - b.from)
+  // A country that this shard has just swept cleanly must not carry an older failure forward: the
+  // merge replaced its shard, so it replaces its failures too.
+  const inThisShard = new Set(ccs)
+  const keptPrevFailures = (same ? prev.failures || [] : []).filter((f) => !inThisShard.has(f.cc))
   const out = {
     build: marker,
     commit: marker,
@@ -366,7 +370,7 @@ if (OUT && !ONLY.length) {
     coverage: cov,
     shards,
     checks: (same ? prev.checks || 0 : 0) + totalChecks,
-    failures: [...(same ? prev.failures || [] : []), ...totalFailures],
+    failures: [...keptPrevFailures, ...totalFailures],
   }
   fs.writeFileSync(OUT, JSON.stringify(out, null, 1))
   console.log(`result written to ${OUT} for build ${marker}: widths ${out.widths.join('/')}, ${out.shards.length} shard(s), ${out.failures.length} failure(s)`)
