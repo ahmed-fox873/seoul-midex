@@ -1,0 +1,116 @@
+{
+ "computedAt": "2026-12-27T00:20:37.287Z",
+ "days": 30,
+ "locationDays": 810,
+ "observed": {
+  "p99": 4.8999999999999995,
+  "p95": 1.4,
+  "max": 17.099999999999998
+ },
+ "sweep": [
+  {
+   "thresholdMm": 0.1,
+   "hits": 59,
+   "misses": 94,
+   "falseAlarms": 13,
+   "correctNegatives": 644,
+   "pod": 0.38562091503267976,
+   "far": 0.18055555555555555,
+   "csi": 0.35542168674698793,
+   "hss": 0.45904954499494427,
+   "warned": 72,
+   "events": 153
+  },
+  {
+   "thresholdMm": 0.5,
+   "hits": 27,
+   "misses": 55,
+   "falseAlarms": 3,
+   "correctNegatives": 725,
+   "pod": 0.32926829268292684,
+   "far": 0.1,
+   "csi": 0.3176470588235294,
+   "hss": 0.45244755244755275,
+   "warned": 30,
+   "events": 82
+  },
+  {
+   "thresholdMm": 1,
+   "hits": 16,
+   "misses": 33,
+   "falseAlarms": 2,
+   "correctNegatives": 759,
+   "pod": 0.32653061224489793,
+   "far": 0.1111111111111111,
+   "csi": 0.3137254901960784,
+   "hss": 0.4600617072334588,
+   "warned": 18,
+   "events": 49
+  },
+  {
+   "thresholdMm": 2,
+   "hits": 9,
+   "misses": 15,
+   "falseAlarms": 4,
+   "correctNegatives": 782,
+   "pod": 0.375,
+   "far": 0.3076923076923077,
+   "csi": 0.32142857142857145,
+   "hss": 0.4755673686362701,
+   "warned": 13,
+   "events": 24
+  },
+  {
+   "thresholdMm": 3,
+   "hits": 6,
+   "misses": 12,
+   "falseAlarms": 2,
+   "correctNegatives": 790,
+   "pod": 0.3333333333333333,
+   "far": 0.25,
+   "csi": 0.3,
+   "hss": 0.4540727902946262,
+   "warned": 8,
+   "events": 18
+  },
+  {
+   "thresholdMm": 5,
+   "hits": 4,
+   "misses": 5,
+   "falseAlarms": 1,
+   "correctNegatives": 800,
+   "pod": 0.4444444444444444,
+   "far": 0.2,
+   "csi": 0.4,
+   "hss": 0.5680000000000008,
+   "warned": 5,
+   "events": 9
+  },
+  {
+   "thresholdMm": 10,
+   "hits": 0,
+   "misses": 3,
+   "falseAlarms": 0,
+   "correctNegatives": 807,
+   "pod": 0,
+   "far": null,
+   "csi": 0,
+   "hss": 0,
+   "warned": 0,
+   "events": 3
+  },
+  {
+   "thresholdMm": 20,
+   "hits": 0,
+   "misses": 0,
+   "falseAlarms": 0,
+   "correctNegatives": 810,
+   "pod": null,
+   "far": null,
+   "csi": null,
+   "hss": null,
+   "warned": 0,
+   "events": 0
+  }
+ ]
+}
