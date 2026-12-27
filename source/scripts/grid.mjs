@@ -50,7 +50,14 @@ const nlat = Math.round((LAT1 - LAT0) / STEP) + 1
 const nlon = Math.round((LON1 - LON0) / STEP) + 1
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 
+// Open-Meteo reports two different limits and only one of them is a header: `x-ratelimit-remaining`
+// is the MINUTE window (600 calls a minute, and a batch of 400 points costs about 400 of them), while
+// the daily limit only announces itself as a 429 whose body says so. Reading the minute window as if
+// it were the day is what made this script refuse to build for a day and a half while the provider
+// was answering perfectly well: on 26-27 December it printed "0 calls left today" within a minute of
+// the daily reset. So the minute window is now waited out, and only a daily 429 stops the build.
 let quotaLeft = null
+let windowReset = 0
 async function getJson(url, label) {
   for (let i = 0; ; i++) {
     let r
@@ -63,6 +70,8 @@ async function getJson(url, label) {
     }
     const rem = Number(r.headers.get('x-ratelimit-remaining'))
     if (Number.isFinite(rem)) quotaLeft = rem
+    const reset = Number(r.headers.get('x-ratelimit-reset'))
+    if (Number.isFinite(reset)) windowReset = reset
     if (r.ok) return r.json()
     const retriable = r.status === 429 || r.status >= 500
     if (!retriable || i >= WAITS.length) throw new Error(`${label}: HTTP ${r.status} ${(await r.text()).slice(0, 120)}`)
@@ -103,8 +112,13 @@ let modelTime = null
 const t0 = Date.now()
 
 for (let start = 0; start < pts.length; start += BATCH) {
-  if (quotaLeft !== null && quotaLeft < QUOTA_FLOOR) {
-    throw new Error(`stopping: the provider reports ${quotaLeft} calls left today, below the ${QUOTA_FLOOR} floor; the published grid stays as it is`)
+  // The minute window is refilled by waiting, not by failing.
+  if (quotaLeft !== null && quotaLeft < Math.min(BATCH, 450)) {
+    const waitMs = Math.max(2000, (windowReset ? windowReset * 1000 - Date.now() : 60000) + 1500)
+    if (waitMs > 120000) throw new Error(`stopping: the provider's window does not refill for ${Math.round(waitMs / 1000)} s; the published grid stays as it is`)
+    console.log(`  minute window spent (${quotaLeft} left), waiting ${Math.round(waitMs / 1000)} s for it to refill`)
+    await sleep(waitMs)
+    quotaLeft = null
   }
   const batch = pts.slice(start, start + BATCH)
   const lat = batch.map((p) => p[0].toFixed(2)).join(',')
