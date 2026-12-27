@@ -145,6 +145,16 @@ if (prior) {
   }
 }
 
+// The picture check: the rain layer must show what the page's numbers say it shows. A tile that
+// answers 200 with nothing in it is a plausible layer, not a working one, and this reads the pixels.
+// Anything but a clean pass — including "the tile could not be fetched" — stops the publish.
+console.log('\nrain layer content check …')
+const tileCheck = spawnSync(process.execPath, ['scripts/tile-content-check.mjs'], { stdio: 'inherit' })
+if (tileCheck.status !== 0) {
+  console.error('\nrain layer content check did not pass: nothing was published.')
+  process.exit(1)
+}
+
 const gh = async (method, url, body) => {
   const r = await fetch(API + url, {
     method,
