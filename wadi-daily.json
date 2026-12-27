@@ -1,10 +1,10 @@
 {
  "source": "Open-Meteo 0.25° grid, the wettest cell whose centre falls inside the basin polygon",
  "statistic": "maxCell",
- "modelTime": "2026-12-27T16:00:00.000Z",
- "readAt": "2026-12-27T16:27:15.981Z",
+ "modelTime": "2026-12-27T19:00:00.000Z",
+ "readAt": "2026-12-27T19:29:17.601Z",
  "thresholdMm": 2,
- "computedAt": "2026-12-27T16:27:22.408Z",
+ "computedAt": "2026-12-27T19:29:20.077Z",
  "count": 57,
  "warnable": 57,
  "warned": 0,
@@ -821,7 +821,7 @@
    "statistic": "maxCell",
    "mean": 0,
    "max": 0,
-   "centre": 1.59,
+   "centre": 1.96,
    "warned": false,
    "warnable": true
   },
