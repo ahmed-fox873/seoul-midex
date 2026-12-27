@@ -1,0 +1,35 @@
+{
+ "computedAt": "2026-12-27T09:20:30.054Z",
+ "statistic": "maxCell",
+ "statisticNote": "the wettest 0.25° cell whose centre falls inside the watched basin",
+ "thresholdMm": 2,
+ "basins": 12,
+ "cellsPerBasin": 36,
+ "ratioP99": 0.45918367346938765,
+ "windows": {
+  "recent": {
+   "days": [
+    "2026-11-27",
+    "2026-12-26"
+   ],
+   "basinDays": 360,
+   "events": 27,
+   "warned": 12,
+   "pod": 0.4074074074074074,
+   "far": 0.08333333333333333,
+   "csi": 0.39285714285714285
+  },
+  "older": {
+   "days": [
+    "2026-09-28",
+    "2026-10-27"
+   ],
+   "basinDays": 360,
+   "events": 8,
+   "warned": 1,
+   "pod": 0.125,
+   "far": 0,
+   "csi": 0.125
+  }
+ }
+}
