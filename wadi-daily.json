@@ -3,14 +3,14 @@
  "modelTime": "2026-12-27T00:00:00.000Z",
  "readAt": "2026-12-27T00:18:58.492Z",
  "thresholdMm": 2,
- "computedAt": "2026-12-27T07:17:40.772Z",
- "count": 60,
- "warnable": 60,
+ "computedAt": "2026-12-27T08:24:43.124Z",
+ "count": 57,
+ "warnable": 57,
  "warned": 0,
  "places": [
   {
-   "name_ar": "",
-   "name": "Qur Hamra Hill قور حمرا",
+   "name_ar": "قور حمرا",
+   "name": "Qur Hamra Hill",
    "kind": "village",
    "lat": 27.2861,
    "lon": 27.5745,
@@ -24,8 +24,8 @@
    "warnable": true
   },
   {
-   "name_ar": "",
-   "name": "عين دلة Ain Dalla",
+   "name_ar": "عين دلة",
+   "name": "Ain Dalla",
    "kind": "village",
    "lat": 27.319,
    "lon": 27.3354,
@@ -39,7 +39,7 @@
    "warnable": true
   },
   {
-   "name_ar": "",
+   "name_ar": "العين السخنة",
    "name": "العين السخنة",
    "kind": "town",
    "lat": 29.6396,
@@ -54,22 +54,7 @@
    "warnable": true
   },
   {
-   "name_ar": "",
-   "name": "",
-   "kind": "hamlet",
-   "lat": 29.8987,
-   "lon": 31.7769,
-   "basin": 1070000100,
-   "up": 2926,
-   "cells": 4,
-   "mean": 0,
-   "max": 0,
-   "centre": 0,
-   "warned": false,
-   "warnable": true
-  },
-  {
-   "name_ar": "",
+   "name_ar": "غرد الحنيشات",
    "name": "غرد الحنيشات",
    "kind": "village",
    "lat": 30.1167,
@@ -84,7 +69,7 @@
    "warnable": true
   },
   {
-   "name_ar": "",
+   "name_ar": "غرد المشروكة",
    "name": "غرد المشروكة",
    "kind": "village",
    "lat": 30.1833,
@@ -99,7 +84,7 @@
    "warnable": true
   },
   {
-   "name_ar": "",
+   "name_ar": "موط",
    "name": "موط",
    "kind": "town",
    "lat": 25.4895,
@@ -114,7 +99,7 @@
    "warnable": true
   },
   {
-   "name_ar": "",
+   "name_ar": "المعصرة",
    "name": "المعصرة",
    "kind": "village",
    "lat": 25.5106,
@@ -129,7 +114,7 @@
    "warnable": true
   },
   {
-   "name_ar": "",
+   "name_ar": "إسمنت",
    "name": "إسمنت",
    "kind": "village",
    "lat": 25.5265,
@@ -144,7 +129,7 @@
    "warnable": true
   },
   {
-   "name_ar": "",
+   "name_ar": "القلمون",
    "name": "القلمون",
    "kind": "village",
    "lat": 25.5523,
@@ -159,7 +144,7 @@
    "warnable": true
   },
   {
-   "name_ar": "",
+   "name_ar": "القصر الإسلامية",
    "name": "القصر الإسلامية",
    "kind": "village",
    "lat": 25.6977,
@@ -174,7 +159,7 @@
    "warnable": true
   },
   {
-   "name_ar": "",
+   "name_ar": "الهمرة",
    "name": "الهمرة",
    "kind": "hamlet",
    "lat": 29.35,
@@ -189,22 +174,7 @@
    "warnable": true
   },
   {
-   "name_ar": "",
-   "name": "Bir Al-Nas",
-   "kind": "village",
-   "lat": 30.2631,
-   "lon": 26.2553,
-   "basin": 1070050300,
-   "up": 1808,
-   "cells": 3,
-   "mean": 0,
-   "max": 0,
-   "centre": 0,
-   "warned": false,
-   "warnable": true
-  },
-  {
-   "name_ar": "",
+   "name_ar": "عزبة التركي",
    "name": "عزبة التركي",
    "kind": "hamlet",
    "lat": 26.8791,
@@ -219,7 +189,7 @@
    "warnable": true
   },
   {
-   "name_ar": "",
+   "name_ar": "قارة أم الصغير",
    "name": "قارة أم الصغير",
    "kind": "town",
    "lat": 29.6216,
@@ -234,7 +204,7 @@
    "warnable": true
   },
   {
-   "name_ar": "",
+   "name_ar": "الشنائنة",
    "name": "الشنائنة",
    "kind": "village",
    "lat": 26.9114,
@@ -249,7 +219,7 @@
    "warnable": true
   },
   {
-   "name_ar": "",
+   "name_ar": "البربا",
    "name": "البربا",
    "kind": "village",
    "lat": 26.8989,
@@ -264,7 +234,7 @@
    "warnable": true
   },
   {
-   "name_ar": "",
+   "name_ar": "الحسنة",
    "name": "الحسنة",
    "kind": "village",
    "lat": 26.8983,
@@ -279,22 +249,7 @@
    "warnable": true
   },
   {
-   "name_ar": "",
-   "name": "Al Rayanah",
-   "kind": "village",
-   "lat": 26.8902,
-   "lon": 31.4031,
-   "basin": 1070240030,
-   "up": 1494,
-   "cells": 2,
-   "mean": 0,
-   "max": 0,
-   "centre": 0,
-   "warned": false,
-   "warnable": true
-  },
-  {
-   "name_ar": "",
+   "name_ar": "الأربعين",
    "name": "الأربعين",
    "kind": "village",
    "lat": 26.8833,
@@ -309,7 +264,7 @@
    "warnable": true
   },
   {
-   "name_ar": "",
+   "name_ar": "المواطين",
    "name": "المواطين",
    "kind": "village",
    "lat": 26.8703,
@@ -324,7 +279,7 @@
    "warnable": true
   },
   {
-   "name_ar": "",
+   "name_ar": "الهديق",
    "name": "الهديق",
    "kind": "village",
    "lat": 26.8625,
@@ -339,7 +294,7 @@
    "warnable": true
   },
   {
-   "name_ar": "",
+   "name_ar": "سليم الغربية",
    "name": "سليم الغربية",
    "kind": "village",
    "lat": 26.85,
@@ -354,7 +309,7 @@
    "warnable": true
   },
   {
-   "name_ar": "",
+   "name_ar": "كوم إشقاو",
    "name": "كوم إشقاو",
    "kind": "village",
    "lat": 26.8433,
@@ -369,7 +324,7 @@
    "warnable": true
   },
   {
-   "name_ar": "",
+   "name_ar": "نزلة عمران خميس",
    "name": "نزلة عمران خميس",
    "kind": "village",
    "lat": 26.8333,
@@ -384,7 +339,7 @@
    "warnable": true
   },
   {
-   "name_ar": "",
+   "name_ar": "كوم الحامض",
    "name": "كوم الحامض",
    "kind": "village",
    "lat": 26.8333,
@@ -399,7 +354,7 @@
    "warnable": true
   },
   {
-   "name_ar": "",
+   "name_ar": "أم دومة قبلي",
    "name": "أم دومة قبلي",
    "kind": "village",
    "lat": 26.8182,
@@ -414,7 +369,7 @@
    "warnable": true
   },
   {
-   "name_ar": "",
+   "name_ar": "نزلة منصور",
    "name": "نزلة منصور",
    "kind": "village",
    "lat": 26.8167,
@@ -429,7 +384,7 @@
    "warnable": true
   },
   {
-   "name_ar": "",
+   "name_ar": "نزلة سعيد",
    "name": "نزلة سعيد",
    "kind": "village",
    "lat": 26.8165,
@@ -444,7 +399,7 @@
    "warnable": true
   },
   {
-   "name_ar": "",
+   "name_ar": "نزلة الغرفة",
    "name": "نزلة الغرفة",
    "kind": "village",
    "lat": 26.8,
@@ -459,7 +414,7 @@
    "warnable": true
   },
   {
-   "name_ar": "",
+   "name_ar": "نزلة أبو مغيزل",
    "name": "نزلة أبو مغيزل",
    "kind": "village",
    "lat": 26.8,
@@ -474,7 +429,7 @@
    "warnable": true
   },
   {
-   "name_ar": "",
+   "name_ar": "نزلة عمارة",
    "name": "نزلة عمارة",
    "kind": "village",
    "lat": 26.7994,
@@ -489,7 +444,7 @@
    "warnable": true
   },
   {
-   "name_ar": "",
+   "name_ar": "الصفيحة",
    "name": "الصفيحة",
    "kind": "village",
    "lat": 26.7919,
@@ -504,7 +459,7 @@
    "warnable": true
   },
   {
-   "name_ar": "",
+   "name_ar": "نزلة مسلم",
    "name": "نزلة مسلم",
    "kind": "village",
    "lat": 26.7837,
@@ -519,7 +474,7 @@
    "warnable": true
   },
   {
-   "name_ar": "",
+   "name_ar": "كوم نايل",
    "name": "كوم نايل",
    "kind": "village",
    "lat": 26.7833,
@@ -534,7 +489,7 @@
    "warnable": true
   },
   {
-   "name_ar": "",
+   "name_ar": "نزلة خاطر",
    "name": "نزلة خاطر",
    "kind": "village",
    "lat": 26.7828,
@@ -549,7 +504,7 @@
    "warnable": true
   },
   {
-   "name_ar": "",
+   "name_ar": "نزلة الشيخ حماد",
    "name": "نزلة الشيخ حماد",
    "kind": "village",
    "lat": 26.7827,
@@ -564,7 +519,7 @@
    "warnable": true
   },
   {
-   "name_ar": "",
+   "name_ar": "نزلة السوق",
    "name": "نزلة السوق",
    "kind": "village",
    "lat": 26.8314,
@@ -579,7 +534,7 @@
    "warnable": true
   },
   {
-   "name_ar": "",
+   "name_ar": "القرية بالدوير",
    "name": "القرية بالدوير",
    "kind": "village",
    "lat": 26.8453,
@@ -594,7 +549,7 @@
    "warnable": true
   },
   {
-   "name_ar": "",
+   "name_ar": "الأغانة",
    "name": "الأغانة",
    "kind": "village",
    "lat": 26.8547,
@@ -609,7 +564,7 @@
    "warnable": true
   },
   {
-   "name_ar": "",
+   "name_ar": "الغنايم",
    "name": "الغنايم",
    "kind": "town",
    "lat": 26.8736,
@@ -624,7 +579,7 @@
    "warnable": true
   },
   {
-   "name_ar": "",
+   "name_ar": "نزلة الكلابية",
    "name": "نزلة الكلابية",
    "kind": "village",
    "lat": 26.8769,
@@ -639,7 +594,7 @@
    "warnable": true
   },
   {
-   "name_ar": "",
+   "name_ar": "مدينه الغنايم",
    "name": "مدينه الغنايم",
    "kind": "town",
    "lat": 26.9069,
@@ -654,7 +609,7 @@
    "warnable": true
   },
   {
-   "name_ar": "",
+   "name_ar": "نزلة العضائمة",
    "name": "نزلة العضائمة",
    "kind": "village",
    "lat": 26.8979,
@@ -669,7 +624,7 @@
    "warnable": true
   },
   {
-   "name_ar": "",
+   "name_ar": "العزائزة",
    "name": "العزائزة",
    "kind": "village",
    "lat": 26.9086,
@@ -684,7 +639,7 @@
    "warnable": true
   },
   {
-   "name_ar": "",
+   "name_ar": "المشايعة",
    "name": "المشايعة",
    "kind": "village",
    "lat": 26.9116,
@@ -699,7 +654,7 @@
    "warnable": true
   },
   {
-   "name_ar": "",
+   "name_ar": "كوم سعيد الغربي",
    "name": "كوم سعيد الغربي",
    "kind": "village",
    "lat": 26.9168,
@@ -714,7 +669,7 @@
    "warnable": true
   },
   {
-   "name_ar": "",
+   "name_ar": "كوم إسفحت",
    "name": "كوم إسفحت",
    "kind": "village",
    "lat": 26.9375,
@@ -729,7 +684,7 @@
    "warnable": true
   },
   {
-   "name_ar": "",
+   "name_ar": "النخيلة",
    "name": "النخيلة",
    "kind": "village",
    "lat": 27.013,
@@ -744,7 +699,7 @@
    "warnable": true
   },
   {
-   "name_ar": "",
+   "name_ar": "رأس غارب",
    "name": "رأس غارب",
    "kind": "city",
    "lat": 28.3594,
@@ -759,7 +714,7 @@
    "warnable": true
   },
   {
-   "name_ar": "",
+   "name_ar": "سيدي البراني",
    "name": "سيدي البراني",
    "kind": "village",
    "lat": 31.6113,
@@ -774,7 +729,7 @@
    "warnable": true
   },
   {
-   "name_ar": "",
+   "name_ar": "مارينا وادى الدوم",
    "name": "مارينا وادى الدوم",
    "kind": "village",
    "lat": 29.4446,
@@ -789,7 +744,7 @@
    "warnable": true
   },
   {
-   "name_ar": "",
+   "name_ar": "قرية سخنة جراند هايتس السياحية",
    "name": "قرية سخنة جراند هايتس السياحية",
    "kind": "village",
    "lat": 29.4201,
@@ -804,7 +759,7 @@
    "warnable": true
   },
   {
-   "name_ar": "",
+   "name_ar": "قرية لافيستا 1",
    "name": "قرية لافيستا 1",
    "kind": "village",
    "lat": 29.3728,
@@ -819,7 +774,7 @@
    "warnable": true
   },
   {
-   "name_ar": "",
+   "name_ar": "فندق بورتريه",
    "name": "فندق بورتريه",
    "kind": "village",
    "lat": 29.5856,
@@ -834,7 +789,7 @@
    "warnable": true
   },
   {
-   "name_ar": "",
+   "name_ar": "قرية لولى بيتش السياحية",
    "name": "قرية لولى بيتش السياحية",
    "kind": "village",
    "lat": 29.5425,
@@ -849,7 +804,7 @@
    "warnable": true
   },
   {
-   "name_ar": "",
+   "name_ar": "قرية رمادا السخنة السياحية",
    "name": "قرية رمادا السخنة السياحية",
    "kind": "village",
    "lat": 29.5405,
@@ -864,7 +819,7 @@
    "warnable": true
   },
   {
-   "name_ar": "",
+   "name_ar": "قرية مينا أواسيس السياحية",
    "name": "قرية مينا أواسيس السياحية",
    "kind": "village",
    "lat": 29.5336,
@@ -879,7 +834,7 @@
    "warnable": true
   },
   {
-   "name_ar": "",
+   "name_ar": "قرية الحجاز السياحية",
    "name": "قرية الحجاز السياحية",
    "kind": "village",
    "lat": 29.522,
@@ -894,7 +849,7 @@
    "warnable": true
   },
   {
-   "name_ar": "",
+   "name_ar": "الحاج قنديل",
    "name": "الحاج قنديل",
    "kind": "village",
    "lat": 27.6294,
