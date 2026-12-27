@@ -54,6 +54,12 @@ const EXTRA = [
   // here or the legend and the wadi block arrive with no number at all.
   { path: 'wadi-skill.json', local: 'public/wadi-skill.json' },
   { path: 'wadi-stat-test.json', local: 'public/wadi-stat-test.json' },
+  // The head's own files. The link preview and the installed-app icon are fetched by the browser or
+  // the chat client, not by the page's own reference scan, so they are named here.
+  { path: 'og.png', local: 'public/og.png' },
+  { path: 'icon-192.png', local: 'public/icon-192.png' },
+  { path: 'icon-512.png', local: 'public/icon-512.png' },
+  { path: 'manifest.webmanifest', local: 'public/manifest.webmanifest' },
 ]
 // The per-basin outlines: 20 shards, fetched one at a time only when a basin page opens.
 for (const f of fs.readdirSync('public/basin-outlines')) {
