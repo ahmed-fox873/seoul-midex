@@ -50,6 +50,10 @@ const EXTRA = [
   { path: 'wadi-daily.json', local: 'public/wadi-daily.json' },
   { path: 'wadi-watch.json', local: 'public/wadi-watch.json' },
   { path: 'threshold-sweep.json', local: 'public/threshold-sweep.json' },
+  // The skill figure the page prints: fetched at runtime like the wadi files, so it has to be named
+  // here or the legend and the wadi block arrive with no number at all.
+  { path: 'wadi-skill.json', local: 'public/wadi-skill.json' },
+  { path: 'wadi-stat-test.json', local: 'public/wadi-stat-test.json' },
 ]
 // The per-basin outlines: 20 shards, fetched one at a time only when a basin page opens.
 for (const f of fs.readdirSync('public/basin-outlines')) {
