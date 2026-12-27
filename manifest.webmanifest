@@ -1,0 +1,16 @@
+{
+  "name": "Midex Seoul · سيول",
+  "short_name": "سيول",
+  "description": "مطر مرصود وتوقّع 24 ساعة لكل محافظة ووادٍ في مصر، مع دقة التوقّع المقاسة ومدى خطئه.",
+  "lang": "ar",
+  "dir": "rtl",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#0E1210",
+  "theme_color": "#0E1210",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x101", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x269", "type": "image/png" }
+  ]
+}
