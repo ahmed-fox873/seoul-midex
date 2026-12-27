@@ -154,3 +154,39 @@ invented to fill the column.
 - For a country outside Africa the level-7 set is a different continental download (all eight sets
   exist: af, ar, as, au, eu, gr, na, sa). Downloaded once on the build machine, never shipped to the
   page.
+
+## 6. The rain threshold, measured
+
+27 December 2026, 30 days (27 November – 26 December), 27 governorate points, 810 location-days.
+Forecast: the one issued 24 h earlier (previous-runs, `precipitation_previous_day1`). Observed: ERA5
+hourly precipitation, rolled into daily totals. Script: `source/scripts/threshold-sweep.mjs`.
+
+Observed daily totals over Egypt in that period: median 0.00 mm, p90 0.50, p95 1.40, p99 4.90, max
+17.1. Rain on 18.9% of location-days. Forecast daily totals reach 7.9 mm at most: **the forecast never
+predicts 10 mm at these points**, so a warning threshold above about 5 mm would never fire at all.
+
+| Threshold | Events | Warnings | POD | FAR | CSI | HSS |
+|---|---|---|---|---|---|---|
+| 0.1 mm | 153 | 72 | 39% | 18% | 36% | 0.46 |
+| 0.5 mm | 82 | 30 | 33% | 10% | 32% | 0.45 |
+| 1 mm | 49 | 18 | 33% | 11% | 31% | 0.46 |
+| 2 mm | 24 | 13 | 38% | 31% | 32% | 0.48 |
+| 3 mm | 18 | 8 | 33% | 25% | 30% | 0.45 |
+| 5 mm | 9 | 5 | 44% | 20% | 40% | 0.57 |
+| 10 mm | 3 | 0 | 0% | – | 0% | 0.00 |
+
+Two things this settles.
+
+**The published score was a small-sample accident.** The site prints POD 26% and false alarm 52.8%
+from a 14-day window (378 location-days). Over 30 days the same forecast at the same 0.1 mm threshold
+scores POD 39% and FAR 18%. The page must not keep quoting the unlucky fortnight as if it were the
+forecast's character; the honest thing is to print the window it was measured over and refresh it.
+
+**Where a warning can sit.** The skill is flat between 0.1 and 3 mm and best at 5 mm (POD 44%, FAR
+20%, HSS 0.57), but 5 mm rests on 9 events, which is not enough evidence to hang a warning on. The
+defensible choice is **2 mm over the catchment, stated with its numbers**: 24 events, 13 warnings, POD
+38%, FAR 31%, and a forecast tail that can still reach it. Above that the forecast's own ceiling makes
+the warning mute, and below it the warning fires on a drizzle.
+
+So the page prints, next to any warning: the threshold (2 mm), the window it was scored over, POD, FAR
+and the age of the reading. A warning that hides its own error rates is a claim, not a warning.
