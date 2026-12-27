@@ -18,7 +18,9 @@ const arg = (n, d) => {
   return i > -1 ? process.argv[i + 1] : d
 }
 const ROOT = process.env.REPO_ROOT || process.cwd()
-const OUT = arg('--out', 'public/wadi-daily.json')
+// refresh.mjs calls its steps with a positional output path, so accept both forms.
+const positional = process.argv[2] && !process.argv[2].startsWith('--') ? process.argv[2] : null
+const OUT = arg('--out', positional || 'public/wadi-daily.json')
 const THRESHOLD = Number(arg('--threshold', '2'))
 
 const read = (p) => JSON.parse(fs.readFileSync(path.join(ROOT, p), 'utf8'))
