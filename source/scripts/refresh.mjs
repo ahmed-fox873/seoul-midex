@@ -62,7 +62,16 @@ execFileSync('node', [path.join(HERE, 'cloud-frame.mjs'),
   '--title', 'H-SAF H60B precipitation rate, EUMETSAT public WMS'],
 { stdio: 'inherit', env: { ...process.env, REPO_ROOT: path.join(HERE, '..') } })
 
-for (const f of ['weather.json', 'forecast-grid.json', 'wadis.json']) {
+// The wadi warning's number: the basin-mean per watched place, computed where the polygons are. It
+// depends on the grid, so it runs after it, and a missing grid means it is not produced — the page
+// then says the warning field is unavailable rather than showing yesterday's numbers as today's.
+try {
+  run('wadi-daily.mjs', path.join(TMP, 'wadi-daily.json'))
+} catch (e) {
+  console.log(`  wadi-daily: failed, the published field stays as it is (${String(e.message).split('\n')[0].slice(0, 160)})`)
+}
+
+for (const f of ['weather.json', 'forecast-grid.json', 'wadis.json', 'wadi-daily.json']) {
   const p = path.join(TMP, f)
   if (!fs.existsSync(p)) { console.log(`  ${f}: not produced, will not be committed`); continue }
   fs.copyFileSync(p, path.join(TMP, 'source/public', f))
