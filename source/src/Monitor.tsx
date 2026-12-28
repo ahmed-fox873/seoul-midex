@@ -12,6 +12,7 @@ import GOVS from './data/govs-points.json'
 // full-precision rings; nothing else uses this file.
 import GOV_GEOM from './data/govs-eg-map.json'
 import { Sky, useSky } from './Sky'
+import { WadiWatch } from './WadiWatch'
 import GPM_PALETTE from './data/gpm-palette.json'
 import { fetchCatchmentRain, type Ring, type TownSeries } from './lib/catchment'
 import { fetchForecastGrid, fetchWadiSeries, gridValueAt, fetchPointNow, fetchPointRain, fetchSnapshot, retryFetch, type ForecastGrid, type PointNow, type PointRain, type Reading } from './lib/places'
@@ -19,6 +20,7 @@ import { provider } from './lib/weather'
 import { agoWords, stamp } from './lib/time'
 import { live, requestLive, subscribeLive, type LiveState } from './lib/live'
 import { IMERG_TILES, useSatelliteFrames } from './lib/sat'
+import { skillCaveat, skillLine, useSkill } from './lib/skill'
 
 type Lang = 'ar' | 'en'
 type Town = { hybas_id: number; area_km2: number; ring: Ring }
@@ -175,10 +177,13 @@ const COPY = {
     sub: 'أمطار مرصودة بالأقمار، وقراءة من شبكة النموذج لكل محافظة، وتوقّع 24 ساعة قادمة لكل حوض.',
     govTitle: 'المحافظات · {n}',
     govSub: 'الحرارة والرطوبة والرياح والمطر من القراءة نفسها، عند عاصمة كل محافظة.',
+    humWord: 'رطوبة',
+    probWord: 'احتمال مطر',
+    govPoint: 'قراءة نقطة عند عاصمة كل محافظة على شبكة 0.25 درجة، وليست توقّعًا لنطاق.',
     govLoading: 'جارٍ قراءة المحافظات…',
     govErr: 'تعذّرت قراءة المحافظات الآن، ولا تُعرض أرقام قديمة مكانها.',
     fcUnavailable: 'تعذّرت قراءة التوقّع الآن، ولا تُعرض أرقام مكانه.',
-    gridCached: 'شبكة النموذج من قراءة قديمة، لا من قراءة الآن · {t} · {d}',
+    readingLine: 'قراءة النموذج · {t} · {d}',
     cachedMark: 'قراءة قديمة',
     fcTitle: 'التوقّع · 24 ساعة قادمة',
     fcDry: 'لا حوض فوق 0.5 مم من {n} حوضًا · أعلى تراكم {p} مم',
@@ -205,7 +210,6 @@ const COPY = {
     basinsToggle: 'أحواض',
     govKey: 'محافظة: ٢٤ ساعة قادمة · المسها لترى محطتها',
     cloudLine: 'سحب · إطار {t}، {ago}',
-    accLine: 'دقة التوقع: CSI {csi} · إنذار كاذب {far} · {n} موقع-يوم',
     dotBelow: 'أقل من 0.1',
     mapNote: 'الخريطة: أمطار مرصودة من الأقمار، وأحواض ملوّنة بتوقّع النموذج. لا تُقارن الأرقام رقمًا برقم، ولا يعني بقعة مطر على الصورة أن الرقم بجانبها خطأ: الصورة قمر يرصد سحابة على نحو عشرة كيلومترات في نصف ساعة، والرقم تقدير نموذج لحوض كامل في ساعة؛ أداة مختلفة، وقد يختلفان ولا يكون أيّهما معطوبًا.',
     basinsAll: '{k} منها لها اسم على الخريطة',
@@ -218,10 +222,13 @@ const COPY = {
     sub: 'Rain observed by satellite, a model reading for every governorate, and a 24-hour forecast for every basin.',
     govTitle: 'Governorates · {n}',
     govSub: 'Temperature, humidity, wind and rain from the same reading, at each governorate capital.',
+    humWord: 'humidity',
+    probWord: 'rain chance',
+    govPoint: 'A point reading at each governorate capital on a 0.25 degree grid, not a forecast for an area.',
     govLoading: 'Reading the governorates…',
     govErr: 'The governorate reading is unavailable, and nothing stale is shown in its place.',
     fcUnavailable: 'The forecast reading is unavailable, and no figure is shown in its place.',
-    gridCached: 'Model grid from an older reading, not a fresh one · {t} · {d}',
+    readingLine: 'Model reading · {t} · {d}',
     cachedMark: 'older reading',
     fcTitle: 'Forecast · next 24 hours',
     fcDry: 'No basin above 0.5 mm of {n} · highest {p} mm',
@@ -248,7 +255,6 @@ const COPY = {
     basinsToggle: 'basins',
     govKey: 'Governorate: next 24 h · tap for its station',
     cloudLine: 'cloud · frame {t}, {ago}',
-    accLine: 'Forecast accuracy: CSI {csi} · false alarms {far} · {n} location-days',
     dotBelow: 'below 0.1',
     mapNote: 'Map: rain observed by satellite, and basins coloured by the model forecast. They are not compared number for number, and a rain blob on the picture does not mean the figure beside it is wrong: the picture is a satellite seeing cloud about ten kilometres across, every half hour, and the figure is a model estimate for a whole basin over an hour. Different instruments, and they can differ without either being broken.',
     basinsAll: '{k} of them named on the map',
@@ -321,21 +327,6 @@ export type GovRow = PointNow & { rain: PointRain | null }
 /** The next two hours at fifteen-minute steps, from the model, not from a satellite. It is the only
  *  thing on the page that is genuinely current for Egypt, and it is labelled as a forecast so it is
  *  never mistaken for the observed frame beside it. */
-/** The measured accuracy, as one line: the same numbers the method page explains, no explanation
- *  here. Read from the published file the refresh script writes. */
-function useHindcast() {
-  const [acc, setAcc] = useState<{ csi: number | null; far: number | null; locationDays: number } | null>(null)
-  useEffect(() => {
-    let alive = true
-    fetch('hindcast.json', { cache: 'no-cache' })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((j) => { if (alive && j) setAcc(j) })
-      .catch(() => { /* no measured number is better than an invented one */ })
-    return () => { alive = false }
-  }, [])
-  return acc
-}
-
 function useNowcast() {
   const [rows, setRows] = useState<{ t: string; mm: number }[] | null>(null)
   useEffect(() => {
@@ -477,7 +468,7 @@ export function Monitor({ lang }: { lang: Lang }) {
   const govs = useGovReadings()
   useSky()
   const nowcast = useNowcast()
-  const acc = useHindcast()
+  const skill = useSkill()
   // The animation: the newest frames GIBS really holds, each one confirmed by a tile of its own. The
   // hook walks back from the advertised newest time and keeps only the frames that answer, so the
   // page can never print a frame time over an empty map — which is what it did on 26 December, when
@@ -488,6 +479,14 @@ export function Monitor({ lang }: { lang: Lang }) {
   const frames = useMemo(() => satFrames.filter((t) => !dropped.includes(t)), [satFrames, dropped])
   const frame = frames.length ? frames[frames.length - 1] : null
   const [idx, setIdx] = useState(0)
+  // The frame list can shrink under the index: the probe advertises a frame whose tiles are not all
+  // published yet, and the confirmation step drops it. An index past the end used to fall back to the
+  // probe's own clock, so the legend printed a frame the tiles had never asked for.
+  const fi = frames.length ? Math.min(Math.max(idx, 0), frames.length - 1) : -1
+  const shownFrame = fi >= 0 ? frames[fi] : null
+  const frameLabel = shownFrame
+    ? t.frameAt.replace('{t}', stamp(shownFrame, lang)).replace('{ago}', agoWords(Date.now() - Date.parse(shownFrame), lang))
+    : t.frameLatest
   const [playing, setPlaying] = useState(false)
   const [ready, setReady] = useState(false)
   const [loadedCount, setLoadedCount] = useState(0)
@@ -541,7 +540,6 @@ export function Monitor({ lang }: { lang: Lang }) {
     const m = map.current
     if (!m || !frames.length) return
     let alive = true
-    let loaded = 0
     setReady(false)
     setLoadedCount(0)
     for (const t of frames) {
@@ -552,12 +550,6 @@ export function Monitor({ lang }: { lang: Lang }) {
           crossOrigin: 'anonymous',
         })
         rainLayers.current.set(t, layer)
-        layer.once('load', () => {
-          if (!alive) return
-          loaded++
-          setLoadedCount(loaded)
-          if (loaded >= frames.length) setReady(true)
-        })
         // A frame whose tiles answer 404 is not a frame: drop it and keep the rest.
         layer.on('tileerror', () => {
           if (!alive) return
@@ -569,17 +561,42 @@ export function Monitor({ lang }: { lang: Lang }) {
       }
       if (!m.hasLayer(layer)) layer.addTo(m)
     }
+    // Readiness is read from the tiles themselves. Leaflet's 'load' fires once per layer, so a layer
+    // that was already built when this effect ran again never reported, and the counter sat at zero
+    // while the tiles were on the map: «0 من 3» beside a picture that had loaded.
+    const settled = (l: L.TileLayer) => {
+      const c = l.getContainer?.()
+      if (!c) return false
+      const imgs = Array.from(c.querySelectorAll('img.leaflet-tile')) as HTMLImageElement[]
+      if (!imgs.length) return false
+      return imgs.every((i) => !i.classList.contains('leaflet-tile-loading'))
+    }
+    const check = () => {
+      if (!alive) return
+      let n = 0
+      for (const t of frames) {
+        const l = rainLayers.current.get(t)
+        if (l && settled(l)) n++
+      }
+      setLoadedCount(n)
+      if (n >= frames.length) {
+        setReady(true)
+        window.clearInterval(tick)
+      }
+    }
+    const tick = window.setInterval(check, 250)
+    check()
     // A layer whose tiles never settle must not hold the animation hostage for ever.
     const bail = window.setTimeout(() => { if (alive) setReady(true) }, 15000)
-    return () => { alive = false; window.clearTimeout(bail) }
+    return () => { alive = false; window.clearInterval(tick); window.clearTimeout(bail) }
   }, [frames])
 
   // Only the frame on screen is visible.
   useEffect(() => {
     if (!ready) return
-    const cur = frames[idx]
+    const cur = frames[fi]
     rainLayers.current.forEach((l, k) => l.setOpacity(layer === 'rain' && k === cur ? 0.85 : 0))
-  }, [ready, frames, idx, layer])
+  }, [ready, frames, fi, layer])
 
   // Dots: read the tiles of the frame on screen, keep the cells that carry rain, and ask the provider
   // once for the current amount at those cells (one batched request, cached for the session; no
@@ -590,7 +607,8 @@ export function Monitor({ lang }: { lang: Lang }) {
     // instrument's picture it is one layer's numbers on another layer's image, which is exactly the
     // disagreement between figure and picture he calls out.
     if (layer !== 'rain') { setDots([]); return }
-    const cur = frames[idx]
+    const cur = frames[fi]
+    if (!cur) return
     const tiles = rainLayers.current.get(cur)
     if (!tiles) return
     const found = new Map<string, { lat: number; lon: number; score: number; best: number; rate: number }>()
@@ -640,7 +658,7 @@ export function Monitor({ lang }: { lang: Lang }) {
     const cap = z <= 4 ? 6 : z === 5 ? 9 : z === 6 ? 14 : 20
     const cells = [...found.values()].sort((a, b) => b.score - a.score).slice(0, cap)
     setDots(cells.map((c) => ({ lat: c.lat, lon: c.lon, rate: c.rate })))
-  }, [ready, frames, idx, layer])
+  }, [ready, frames, fi, layer])
 
   // The cloud layer, only while it is the one chosen. EUMETSAT's public WMS answers in EPSG:3857,
   // so it drops into the map like any other tile layer, and it sends CORS headers.
@@ -726,7 +744,7 @@ export function Monitor({ lang }: { lang: Lang }) {
           if (km < best) { best = km; near = lang === 'ar' ? gv.ar : gv.en }
         }
         const exact = frameRateAt(d.lat, d.lon)
-        setTap({ lat: d.lat, lon: d.lon, rate: exact ?? d.rate, frame: frames[idx] ?? null, near: best <= 250 ? near : null })
+        setTap({ lat: d.lat, lon: d.lon, rate: exact ?? d.rate, frame: frames[fi] ?? null, near: best <= 250 ? near : null })
       })
       mk.addTo(g)
     }
@@ -754,7 +772,7 @@ export function Monitor({ lang }: { lang: Lang }) {
    *  picture shows at that spot. At tap time the tile is already loaded, so one pixel is read
    *  exactly: same pixel, same number. */
   const frameRateAt = (lat: number, lon: number): number | null => {
-    const cur = frames[idx]
+    const cur = frames[fi]
     const layer = cur ? rainLayers.current.get(cur) : null
     const imgs = Array.from(layer?.getContainer()?.querySelectorAll('img.leaflet-tile') ?? []) as HTMLImageElement[]
     let z: number | null = null
@@ -787,10 +805,6 @@ export function Monitor({ lang }: { lang: Lang }) {
     }
   }
 
-  const shownFrame = frames[idx] || frame
-  const frameLabel = shownFrame
-    ? t.frameAt.replace('{t}', stamp(shownFrame, lang)).replace('{ago}', agoWords(Date.now() - Date.parse(shownFrame), lang))
-    : t.frameLatest
 
   const el = useRef<HTMLDivElement | null>(null)
   const map = useRef<L.Map | null>(null)
@@ -1208,7 +1222,7 @@ export function Monitor({ lang }: { lang: Lang }) {
             {cloud && <button className={layer === 'cloud' ? 'on' : ''} onClick={() => setLayer('cloud')}>{t.layerCloud}</button>}
           </div>
           <p className="mk-obs">{layer === 'rain'
-            ? t.keyObs.replace('{frame}', frameLabel)
+            ? (fi >= 0 ? t.keyObs.replace('{frame}', frameLabel) : '')
             : layer === 'rate'
               ? rate ? t.rateLine.replace('{t}', stamp(rate.time, lang)).replace('{ago}', agoWords(Date.now() - Date.parse(rate.time), lang)) : ''
               : cloud ? t.cloudLine.replace('{t}', stamp(cloud.time, lang)).replace('{ago}', agoWords(Date.now() - Date.parse(cloud.time), lang)) : ''}</p>
@@ -1239,19 +1253,30 @@ export function Monitor({ lang }: { lang: Lang }) {
           )}
           {basinsOn && <p className="mk-cover">{t.keyBasin}</p>}
           {basinsOn && <p className="map-cap">{fcLine}{' '}<span dir="ltr">·</span> {t.basinsAll.replace('{n}', String(BASINS.length)).replace('{k}', String(NAMED_DRAWN))}</p>}
-          {acc && acc.csi !== null && (
-            <p className="map-cap acc">{t.accLine
-              .replace('{csi}', `${(acc.csi * 100).toFixed(0)}${lang === 'ar' ? '٪' : '%'}`)
-              .replace('{far}', `${acc.far === null ? '—' : (acc.far * 100).toFixed(0) + (lang === 'ar' ? '٪' : '%')}`)
-              .replace('{n}', String(acc.locationDays))}</p>
+          {grid && (
+            <p className={`map-cap reading${grid.stale ? ' stale' : ''}`}>
+              {t.readingLine.replace('{t}', stamp(grid.v.readAt, lang)).replace('{d}', agoWords(grid.ageMs, lang))}
+              {grid.stale ? ` · ${t.cachedMark}` : ''}
+            </p>
           )}
-          {grid?.stale && (
-            <p className="map-cap stale">{t.gridCached.replace('{t}', stamp(grid.v.readAt, lang)).replace('{d}', agoWords(grid.ageMs, lang))}</p>
+          {skill.recent && skill.at && skill.file && (
+            <>
+              <p className={`map-cap acc${skill.stale ? ' stale' : ''}`}>
+                {skillLine(lang, skill.recent, skill.file.thresholdMm, skill.at.toISOString().slice(0, 10))}
+              </p>
+              <p className="map-cap acc-caveat">{skillCaveat(lang, skill.file.ratioP99)}</p>
+            </>
           )}
         </div>
         <div className="rank">
           <h3 className="rank-h">{t.govTitle.replace('{n}', String(GOVERNORATES.length))}</h3>
           <p className="rank-sub">{t.govSub}</p>
+          {govs.s === 'ok' && govs.modelTime && (
+            <p className="map-cap reading">
+              {t.readingLine.replace('{t}', stamp(govs.modelTime, lang)).replace('{d}', agoWords(Date.now() - Date.parse(govs.modelTime), lang))}
+              {govs.stale ? ` · ${t.cachedMark}` : ''}
+            </p>
+          )}
           {govs.s === 'loading' && <p className="state">{t.govLoading}</p>}
           {govs.s === 'err' && <p className="state">{t.govErr}</p>}
           {govs.s === 'ok' && (
@@ -1261,17 +1286,22 @@ export function Monitor({ lang }: { lang: Lang }) {
                   <span className="gname">{lang === 'ar' ? r.g.ar : r.g.en}</span>
                   <span className="grain" dir="ltr">{r.mm === null || r.win === null
                     ? '—'
-                    : <>{r.mm.toFixed(1)}<small> mm{r.prob !== null && r.prob !== undefined && r.prob > 0 ? ` · ${Math.round(r.prob)}${lang === 'ar' ? '٪' : '%'}` : ''} · {r.win === 'next' ? t.win24 : t.winNow}</small></>}</span>
+                    : <>{r.mm.toFixed(1)}<small> mm{r.prob !== null && r.prob !== undefined ? ` · ${t.probWord} ${Math.round(r.prob)}${lang === 'ar' ? '٪' : '%'}` : ''} · {r.win === 'next' ? t.win24 : t.winNow}</small></>}</span>
                   <span className="grest" dir="ltr">{r.temp === undefined || r.hum === undefined || r.wind === undefined
                     ? '—'
-                    : `${r.temp.toFixed(1)}° · ${Math.round(r.hum)}% · ${Math.round(r.wind)} km/h`}</span>
+                    : `${r.temp.toFixed(1)}° · ${t.humWord} ${Math.round(r.hum)}${lang === 'ar' ? '٪' : '%'} · ${Math.round(r.wind)} km/h`}</span>
                 </li>
               ))}
             </ul>
           )}
           <p className="mon-src">{t.age}: {govs.readAt ? stamp(govs.readAt, lang) : '—'}{govs.modelTime ? ` · ${t.modelAt}: ${stamp(govs.modelTime, lang)}` : ''}{govs.stale ? ` · ${t.cachedMark}` : ''} · {GOVERNORATES.length} {lang === 'ar' ? 'محافظة' : 'governorates'}</p>
+          <p className="map-cap gov-point">{t.govPoint}</p>
         </div>
       </div>
+
+      {/* The wadi warning speaks only about places the data supports: a settlement in a small, steep
+          catchment. It is not the Delta and it is not Cairo, and its heading says what it covers. */}
+      <WadiWatch lang={lang} />
 
       <p className="mon-more"><a href="#page=method">{t.method}</a></p>
     </section>
