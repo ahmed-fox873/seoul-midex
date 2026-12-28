@@ -28,6 +28,7 @@ const fetchOnly = process.argv.includes('--fetch-only')
 const noMet = process.argv.includes('--no-met')
 const token = process.env.GITHUB_TOKEN || ''
 
+const runStarted = Date.now()
 fs.rmSync(TMP, { recursive: true, force: true })
 fs.mkdirSync(path.join(TMP, 'source/public'), { recursive: true })
 
@@ -37,6 +38,24 @@ const run = (script, out) => {
 }
 
 if (!noMet) run('met.mjs', path.join(TMP, 'weather.json'))
+// The sky's own reading, one request for Cairo. Without this step sky.json sat at 25 December for two
+// days while everything else was rebuilt, and the published fallback painted a night sky at noon.
+try {
+  execFileSync('node', [path.join(HERE, 'snapshot-govs.mjs'), '--sky-only'], {
+    stdio: 'inherit', env: { ...process.env, REPO_ROOT: path.join(HERE, '..') },
+  })
+} catch (e) {
+  console.log(`  sky: failed, the published sky.json stays as it is (${String(e.message).split('\n')[0].slice(0, 160)})`)
+}
+// snapshot-govs writes sky.json into the clone's public/, never into TMP, so the collector below
+// reported "not produced" every run and the published sky.json stayed at 26 December while every
+// other reading refreshed. Copy it in when this run wrote it.
+try {
+  const skyPub = path.join(HERE, '..', 'public', 'sky.json')
+  if (fs.existsSync(skyPub) && fs.statSync(skyPub).mtimeMs >= runStarted - 5000) {
+    fs.copyFileSync(skyPub, path.join(TMP, 'sky.json'))
+  }
+} catch {}
 // The grid is the one step that can refuse on a quota floor, and when it refuses it writes nothing:
 // the published grid then stays as it is and its age line on the page tells the truth. That refusal
 // must not take the rest of the run with it — a good weather reading was being thrown away because
@@ -66,12 +85,16 @@ execFileSync('node', [path.join(HERE, 'cloud-frame.mjs'),
 // depends on the grid, so it runs after it, and a missing grid means it is not produced — the page
 // then says the warning field is unavailable rather than showing yesterday's numbers as today's.
 try {
+  // wadi-daily reads the grid from the clone, so the fresh grid has to be in the clone before it runs.
+  // Without this it read yesterday's grid and published a field whose model time was hours behind the
+  // grid the page was showing — two ages for one forecast.
+  fs.copyFileSync(path.join(TMP, 'forecast-grid.json'), path.join(HERE, '..', 'public', 'forecast-grid.json'))
   run('wadi-daily.mjs', path.join(TMP, 'wadi-daily.json'))
 } catch (e) {
   console.log(`  wadi-daily: failed, the published field stays as it is (${String(e.message).split('\n')[0].slice(0, 160)})`)
 }
 
-for (const f of ['weather.json', 'forecast-grid.json', 'wadis.json', 'wadi-daily.json']) {
+for (const f of ['weather.json', 'sky.json', 'forecast-grid.json', 'wadis.json', 'wadi-daily.json']) {
   const p = path.join(TMP, f)
   if (!fs.existsSync(p)) { console.log(`  ${f}: not produced, will not be committed`); continue }
   fs.copyFileSync(p, path.join(TMP, 'source/public', f))
