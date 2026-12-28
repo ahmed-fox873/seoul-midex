@@ -1,8 +1,6 @@
 {
  "provider": "open-meteo",
  "limit": "daily",
- "stoppedAt": "2026-12-28T16:23:48.163Z",
- "resumesAt": "2026-12-29T00:00:00.000Z",
- "detail": "open-meteo HTTP 429: {\"error\":true,\"reason\":\"Daily API request limit exceeded. Please try again tomorrow.\"} Command failed: node /workspace/seoul-midex/source/scripts/snapshot-govs.mjs --sky-only ope",
- "note": "The free daily allowance was spent. Every reading kept its last good value and the page prints its age; nothing was replaced with a partial file. The layout gate does not spend this allowance: it answers the providers inside the browser (scripts/sweep.mjs)."
+ "clearedAt": "2026-12-28T19:28:17.753Z",
+ "note": "The allowance answered this run; no limit was hit."
 }
