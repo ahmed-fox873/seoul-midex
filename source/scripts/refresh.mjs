@@ -29,23 +29,48 @@ const noMet = process.argv.includes('--no-met')
 const token = process.env.GITHUB_TOKEN || ''
 
 const runStarted = Date.now()
+// A daily-limit answer is not a failure to retry: the allowance refills at midnight UTC, and a job
+// that keeps asking after a hard no is how an address gets treated badly by a free service we depend
+// on. The provider says which 429 it is, so this reads the answer rather than the status code.
+const isDaily = (e) => /DAILY_LIMIT|Daily API request limit/i.test(String((e && e.message) || e))
+let quotaSpent = null
 fs.rmSync(TMP, { recursive: true, force: true })
 fs.mkdirSync(path.join(TMP, 'source/public'), { recursive: true })
 
+// The child's stderr is captured as well as shown: execFileSync's own message is only "Command
+// failed", and the provider's answer — including whether a 429 was the daily allowance or the minute
+// window — is in what the child printed, not in the exit code.
 const run = (script, out) => {
   console.log(`— ${script}`)
-  execFileSync('node', [path.join(HERE, script), out], { stdio: 'inherit', env: { ...process.env, REPO_ROOT: path.join(HERE, '..') } })
+  try {
+    execFileSync('node', [path.join(HERE, script), out], { stdio: ['ignore', 'inherit', 'pipe'], env: { ...process.env, REPO_ROOT: path.join(HERE, '..') } })
+  } catch (e) {
+    const text = `${String(e.stderr || '')}\n${String(e.message || '')}`
+    process.stderr.write(String(e.stderr || '').slice(-400))
+    const e2 = new Error(text)
+    if (/DAILY_LIMIT|Daily API request limit/i.test(text)) e2.code = 'DAILY_LIMIT'
+    throw e2
+  }
 }
 
-if (!noMet) run('met.mjs', path.join(TMP, 'weather.json'))
+if (!noMet) {
+  try {
+    run('met.mjs', path.join(TMP, 'weather.json'))
+  } catch (e) {
+    if (isDaily(e)) quotaSpent = String(e.message).slice(0, 200)
+    console.log(`  weather: failed, the published weather.json stays as it is (${String(e.message).split('\n')[0].slice(0, 160)})`)
+  }
+}
 // The sky's own reading, one request for Cairo. Without this step sky.json sat at 25 December for two
 // days while everything else was rebuilt, and the published fallback painted a night sky at noon.
 try {
   execFileSync('node', [path.join(HERE, 'snapshot-govs.mjs'), '--sky-only'], {
-    stdio: 'inherit', env: { ...process.env, REPO_ROOT: path.join(HERE, '..') },
+    stdio: ['ignore', 'inherit', 'pipe'], env: { ...process.env, REPO_ROOT: path.join(HERE, '..') },
   })
 } catch (e) {
-  console.log(`  sky: failed, the published sky.json stays as it is (${String(e.message).split('\n')[0].slice(0, 160)})`)
+  const text = `${String(e.stderr || '')}\n${String(e.message || '')}`
+  if (isDaily({ message: text })) quotaSpent = text.trim().slice(0, 200)
+  console.log(`  sky: failed, the published sky.json stays as it is (${text.trim().split('\n').slice(-1)[0].slice(0, 160)})`)
 }
 // snapshot-govs writes sky.json into the clone's public/, never into TMP, so the collector below
 // reported "not produced" every run and the published sky.json stayed at 26 December while every
@@ -60,13 +85,19 @@ try {
 // the published grid then stays as it is and its age line on the page tells the truth. That refusal
 // must not take the rest of the run with it — a good weather reading was being thrown away because
 // the grid could not be rebuilt, which is the opposite of "publish nothing unless it is right".
-try {
-  run('grid.mjs', path.join(TMP, 'forecast-grid.json'))
-} catch (e) {
-  console.log(`  grid: refused or failed, the published grid stays as it is (${String(e.message).split('\n')[0].slice(0, 160)})`)
+if (quotaSpent) {
+  console.log('  grid: skipped, the daily allowance is spent and the grid is not due until it refills')
+} else {
+  try {
+    run('grid.mjs', path.join(TMP, 'forecast-grid.json'))
+  } catch (e) {
+    if (isDaily(e)) quotaSpent = String(e.message).slice(0, 200)
+    console.log(`  grid: refused or failed, the published grid stays as it is (${String(e.message).split('\n')[0].slice(0, 160)})`)
+  }
 }
 try {
-  run('wadis.mjs', path.join(TMP, 'wadis.json'))
+  if (!quotaSpent) run('wadis.mjs', path.join(TMP, 'wadis.json'))
+  else console.log('  basins: skipped, the daily allowance is spent')
 } catch (e) {
   console.log(`  basins: failed, the published wadis.json stays as it is (${String(e.message).split('\n')[0].slice(0, 160)})`)
 }
@@ -88,6 +119,7 @@ try {
   // wadi-daily reads the grid from the clone, so the fresh grid has to be in the clone before it runs.
   // Without this it read yesterday's grid and published a field whose model time was hours behind the
   // grid the page was showing — two ages for one forecast.
+  if (quotaSpent) throw new Error('DAILY_LIMIT: no fresh grid, so the wadi field is not rebuilt')
   fs.copyFileSync(path.join(TMP, 'forecast-grid.json'), path.join(HERE, '..', 'public', 'forecast-grid.json'))
   run('wadi-daily.mjs', path.join(TMP, 'wadi-daily.json'))
 } catch (e) {
@@ -100,6 +132,22 @@ for (const f of ['weather.json', 'sky.json', 'forecast-grid.json', 'wadis.json',
   fs.copyFileSync(p, path.join(TMP, 'source/public', f))
   const j = JSON.parse(fs.readFileSync(p, 'utf8'))
   console.log(`  ${f}: readAt ${j.readAt}${j.modelTime ? `, model ${j.modelTime}` : ''}, ${fs.statSync(p).size} B`)
+}
+
+// The branch is where the ages live, so the reason a window is missing is written there too, next to
+// the readings it explains. A run that gets its allowance back overwrites this with the day it cleared.
+{
+  const now = new Date()
+  const resumes = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1))
+  const marker = quotaSpent
+    ? {
+      provider: 'open-meteo', limit: 'daily', stoppedAt: now.toISOString(), resumesAt: resumes.toISOString(),
+      detail: String(quotaSpent).replace(/\s+/g, ' ').trim().slice(0, 200),
+      note: 'The free daily allowance was spent. Every reading kept its last good value and the page prints its age; nothing was replaced with a partial file. The layout gate does not spend this allowance: it answers the providers inside the browser (scripts/sweep.mjs).',
+    }
+    : { provider: 'open-meteo', limit: 'daily', clearedAt: now.toISOString(), note: 'The allowance answered this run; no limit was hit.' }
+  fs.writeFileSync(path.join(TMP, 'quota.json'), JSON.stringify(marker, null, 1) + '\n')
+  console.log(quotaSpent ? `  quota: spent, recorded in quota.json until ${resumes.toISOString()}` : '  quota: ok, recorded in quota.json')
 }
 
 if (fetchOnly) { console.log(`--fetch-only: files in ${TMP}, nothing committed`); process.exit(0) }

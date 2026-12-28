@@ -73,8 +73,18 @@ async function getJson(url, label) {
     const reset = Number(r.headers.get('x-ratelimit-reset'))
     if (Number.isFinite(reset)) windowReset = reset
     if (r.ok) return r.json()
+    // A 429 is two different answers. The minute window refills in under a minute and is worth
+    // waiting for; the daily allowance does not refill until midnight UTC, so waiting is work that
+    // cannot succeed. The provider says which one it is: the window header, and the body.
+    const body = (await r.text()).slice(0, 200)
+    const win = Number(r.headers.get('x-ratelimit-window'))
+    if (r.status === 429 && (/Daily API request limit/i.test(body) || (Number.isFinite(win) && win >= 3600))) {
+      const e = new Error(`${label}: DAILY_LIMIT ${body.slice(0, 120)}`)
+      e.code = 'DAILY_LIMIT'
+      throw e
+    }
     const retriable = r.status === 429 || r.status >= 500
-    if (!retriable || i >= WAITS.length) throw new Error(`${label}: HTTP ${r.status} ${(await r.text()).slice(0, 120)}`)
+    if (!retriable || i >= WAITS.length) throw new Error(`${label}: HTTP ${r.status} ${body.slice(0, 120)}`)
     const ra = Number(r.headers.get('retry-after'))
     const wait = Number.isFinite(ra) && ra > 0 ? Math.min(ra * 1000, 60000) : WAITS[i]
     console.error(`${label}: HTTP ${r.status}, waiting ${Math.round(wait / 1000)} s`)

@@ -117,3 +117,15 @@ It was not a skipped check. It was a wrong check, which is worse, because it was
 The same pass then found a real defect that was live: at 320 px with 130% text the map column pushed
 the page to 348 px. The page shell now clips horizontally and the map and list columns are capped at
 the content width, so no child can widen the page at any text size.
+
+## The provider allowance, and why the gate must not spend it (28 Dec)
+Open-Meteo's free tier is counted per location per day. On 28 December the day's allowance was spent
+before the evening refresh, so weather, sky, grid and wadi field kept their last good values and the
+page printed their ages. Where it went: the layout gate, before it stubbed the providers, asked for
+233 country readings on every pass, several times a run. `scripts/sweep.mjs` now answers Open-Meteo,
+MET Norway and the tile services inside the browser, so the gate spends nothing and the refresh is the
+only consumer. That is why the stub is not optional: without it the gate eats the day's forecast.
+`scripts/refresh.mjs` now recognises a daily-limit answer as a hard stop rather than a retry: it skips
+the Open-Meteo steps instead of waiting out minute windows that cannot refill until midnight UTC, and
+it writes `quota.json` at the repo root with when it stopped and when the allowance returns. A run that
+gets its allowance back overwrites that file with the day it cleared.
