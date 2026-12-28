@@ -1284,12 +1284,16 @@ export function Monitor({ lang }: { lang: Lang }) {
               {govSorted.map((r) => (
                 <li key={r.g.id} className={r.mm !== null && r.mm > 0 ? 'wet' : ''}>
                   <span className="gname">{lang === 'ar' ? r.g.ar : r.g.en}</span>
+                  {/* One value per item, each carrying its own name, so a row that cannot hold them
+                      all beside the region name puts them on the next line instead of pushing the
+                      page sideways. At 320 px with the browser at 130% text that is what happens;
+                      at 412 px at normal size they stay on one line beside the name. */}
                   <span className="grain" dir="ltr">{r.mm === null || r.win === null
                     ? '—'
-                    : <>{r.mm.toFixed(1)}<small> mm{r.prob !== null && r.prob !== undefined ? ` · ${t.probWord} ${Math.round(r.prob)}${lang === 'ar' ? '٪' : '%'}` : ''}</small></>}</span>
+                    : <>{r.mm.toFixed(1)}<small> mm · {r.win === 'next' ? t.win24 : t.winNow}</small></>}</span>
                   <span className="grest" dir="ltr">{r.temp === undefined || r.hum === undefined || r.wind === undefined
                     ? '—'
-                    : `${r.temp.toFixed(1)}° · ${t.humWord} ${Math.round(r.hum)}${lang === 'ar' ? '٪' : '%'} · ${Math.round(r.wind)} km/h`}</span>
+                    : `${r.temp.toFixed(1)}° · ${t.humWord} ${Math.round(r.hum)}${lang === 'ar' ? '٪' : '%'}${r.prob !== null && r.prob !== undefined ? ` · ${t.probWord} ${Math.round(r.prob)}${lang === 'ar' ? '٪' : '%'}` : ''} · ${Math.round(r.wind)} km/h`}</span>
                 </li>
               ))}
             </ul>

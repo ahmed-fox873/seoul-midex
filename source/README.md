@@ -106,3 +106,14 @@ discover it by hitting the same wall:
 - `src/lib/skill.ts` and `src/WadiWatch.tsx` were lost with an uncommitted sandbox tree on
   28 December and rewritten from the live bundle at build 487ece0, so their strings are the live
   page's strings; treat that bundle as their reference until they are reviewed.
+
+## The gate's 130% text pass was measuring nothing (28 Dec)
+Found while making four labels fit at 320 px. The text-130 pass scaled each element by reading its
+computed font size while walking down the tree, so a child inherited its parent's already-scaled size
+and was multiplied again: deep elements reached 1.3^depth, which no browser produces. Any build that
+"passed" the 320 px text-130 pass passed a test of something a reader never sees. It is fixed: every
+size is read from the page before the pass touches anything, then applied, so 130% now means 130%.
+It was not a skipped check. It was a wrong check, which is worse, because it was easy to pass.
+The same pass then found a real defect that was live: at 320 px with 130% text the map column pushed
+the page to 348 px. The page shell now clips horizontally and the map and list columns are capped at
+the content width, so no child can widen the page at any text size.

@@ -138,7 +138,12 @@ function inspect() {
     if (lr.right > vw + 1 || lr.left < -1) { bad++; worst = worst || `row outside the page: "${(n?.textContent || '').trim()}"`; continue }
     if (!n || !g) continue
     const nr = rect(n); const gr = rect(g)
-    if (nr.right > gr.left + 1 && gr.right > nr.left + 1) { bad++; worst = worst || `name and number overlap: "${n.textContent.trim()}"` }
+    // Overlap means overlapping in both axes. The x test alone called a row broken whenever the
+    // number wrapped onto the line below the name, which is the layout the row is meant to take when
+    // it cannot hold the name and every value side by side. A collision is still a collision.
+    const overlapX = nr.right > gr.left + 1 && gr.right > nr.left + 1
+    const overlapY = nr.bottom > gr.top + 1 && gr.bottom > nr.top + 1
+    if (overlapX && overlapY) { bad++; worst = worst || `name and number overlap: "${n.textContent.trim()}"` }
     if (gr.right > lr.right + 1 || nr.left < lr.left - 1) { bad++; worst = worst || `row content outside the row: "${n.textContent.trim()}"` }
   }
   if (bad) fails.push(`${bad} region row(s) broken — ${worst}`)
@@ -342,14 +347,22 @@ async function runWidth(width, engine = 'normal') {
           }, longest)
         }
         if (v.scale !== 1 || v.minPx) await p.evaluate(([f, m]) => {
-          for (const e of document.querySelectorAll('body *')) {
-            const px = parseFloat(getComputedStyle(e).fontSize)
-            if (!px) continue
+          // Every size is taken from the page as it was before this pass touched anything. Reading
+          // each element's computed size as we go down the tree compounded the scale: a child
+          // inherited its parent's already-scaled size and was multiplied again, so "130% text" was
+          // 1.3^depth on deep elements and the page overflowed for reasons no reader would ever see.
+          // Measured 28 December 2026: the live build failed the 320 px text-130 pass for this
+          // reason alone, which is how a gate that passes a build can still be measuring nothing.
+          const all = [...document.querySelectorAll('body *')]
+          const before = all.map((e) => parseFloat(getComputedStyle(e).fontSize))
+          all.forEach((e, i) => {
+            const px = before[i]
+            if (!px) return
             const next = Math.max(m || 0, Math.round(px * f * 10) / 10)
-            if (Math.abs(next - px) < 0.2) continue
+            if (Math.abs(next - px) < 0.2) return
             e.dataset.sweepFont = String(px)
             e.style.fontSize = `${next}px`
-          }
+          })
         }, [v.scale, v.minPx || 0])
         await p.waitForTimeout(60)
         const fails = await p.evaluate(inspect)

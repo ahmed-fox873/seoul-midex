@@ -8,7 +8,11 @@
 html,body{margin:0;background:var(--ink);color:var(--bone);font-family:var(--ar);-webkit-font-smoothing:antialiased}
 body{font-weight:300}
 a{color:inherit}
-.wrap{max-width:1240px;margin:0 auto;padding:0 32px}
+.wrap{max-width:1240px;margin:0 auto;padding:0 32px;overflow-x:clip}
+/* The page cannot be wider than the screen, whatever a child does at any text size. Measured
+   28 December 2026: at 320 px with the browser at 130% text the map column pushed the page to
+   348 px, on the published build as much as on a rebuilt one. The column is constrained below
+   as well; this is the guarantee that no future child can reopen it. */
 .masthead{display:flex;align-items:baseline;justify-content:space-between;gap:24px;padding:28px 0 18px;border-bottom:1px solid var(--line)}
 .brand{display:flex;align-items:baseline;gap:14px}
 .brand b{font-weight:600;font-size:26px;letter-spacing:-.02em}
@@ -61,8 +65,8 @@ h1{font-size:clamp(38px,5.4vw,68px);line-height:1.08;font-weight:600;letter-spac
 .mon-head h2{margin:0 0 6px;font-size:22px;font-weight:600;letter-spacing:-.01em}
 .mon-sub{margin:0 0 18px;color:#B8B0A2;font-size:14px;line-height:1.7;max-width:70ch}
 .mon-grid{display:flex;gap:30px;align-items:flex-start}
-.mon-grid>.mapwrap{flex:1.7 1 0;min-width:0}
-.mon-grid>.rank{flex:1 1 0;min-width:0}
+.mon-grid>.mapwrap{flex:1.7 1 0;min-width:0;max-width:100%}
+.mon-grid>.rank{flex:1 1 0;min-width:0;max-width:100%}
 .mapwrap{position:relative;border:1px solid var(--line);background:#0E1210}
 .map{height:420px;width:100%;background:#0E1210}
 .leaflet-container{background:#0E1210;font-family:var(--ar)}
@@ -217,11 +221,15 @@ h1{font-size:clamp(38px,5.4vw,68px);line-height:1.08;font-weight:600;letter-spac
    column shifted off the edge. minmax(0,1fr) lets the name column give way, the numbers stay on
    one line, and the page keeps its width whatever the name or the font. */
 .govlist .gname{min-width:0;overflow-wrap:anywhere}
-.govlist .grain,.govlist .grest{white-space:nowrap}
+
+.govlist .grain,.govlist .grest{white-space:normal;overflow-wrap:anywhere}
+/* The values wrap and break rather than widen the column: at 320 px with the browser at 130%
+   text a single unbreakable value set the page 28 px wider than the screen, and the sky block
+   above it inherited that width. Content stays; the layout gives. */
 .govlist .gname{color:#E4DCCC}
 .govlist .grain{font-family:var(--mono);color:var(--muted);text-align:end;white-space:nowrap}
 .govlist .grain small{font-size:9.5px}
-.govlist .grest{grid-column:1 / -1;font-family:var(--mono);font-size:10.5px;color:#7E776B;white-space:normal;overflow-wrap:anywhere}
+.govlist .grest{grid-column:1 / -1;font-family:var(--mono);font-size:10.5px;color:#7E776B}
 .govlist li.wet .grain{color:#E8D45A}
 .wadi-block{margin-top:34px;border-top:1px solid var(--line);padding-top:20px}
 /* The name sits on the shape: no leader line, no dot to point at. */
@@ -250,7 +258,7 @@ h1{font-size:clamp(38px,5.4vw,68px);line-height:1.08;font-weight:600;letter-spac
    block already fetched: cloud cover, day or night, the precipitation now, the wind, and the day's
    own sunrise and sunset. Nothing here is drawn from an image file. */
 body{background:transparent}
-.sky{position:fixed;inset:0;z-index:-1;overflow:hidden;pointer-events:none;
+.sky{position:fixed;inset:0;z-index:-1;overflow:hidden;pointer-events:none;contain:paint;
   background:linear-gradient(180deg,var(--sky-a,#0B0A08) 0%,var(--sky-b,#0B0A08) 58%,#0B0A08 100%);
   transition:background 2s linear}
 .sky-stars{position:absolute;inset:0;opacity:var(--sky-stars,0);transition:opacity 2s;
