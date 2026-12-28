@@ -221,7 +221,7 @@ h1{font-size:clamp(38px,5.4vw,68px);line-height:1.08;font-weight:600;letter-spac
 .govlist .gname{color:#E4DCCC}
 .govlist .grain{font-family:var(--mono);color:var(--muted);text-align:end;white-space:nowrap}
 .govlist .grain small{font-size:9.5px}
-.govlist .grest{grid-column:1 / -1;font-family:var(--mono);font-size:10.5px;color:#7E776B;white-space:nowrap}
+.govlist .grest{grid-column:1 / -1;font-family:var(--mono);font-size:10.5px;color:#7E776B;white-space:normal;overflow-wrap:anywhere}
 .govlist li.wet .grain{color:#E8D45A}
 .wadi-block{margin-top:34px;border-top:1px solid var(--line);padding-top:20px}
 /* The name sits on the shape: no leader line, no dot to point at. */

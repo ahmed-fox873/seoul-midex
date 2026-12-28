@@ -179,7 +179,7 @@ const COPY = {
     govSub: 'الحرارة والرطوبة والرياح والمطر من القراءة نفسها، عند عاصمة كل محافظة.',
     humWord: 'رطوبة',
     probWord: 'احتمال مطر',
-    govPoint: 'قراءة نقطة عند عاصمة كل محافظة على شبكة 0.25 درجة، وليست توقّعًا لنطاق.',
+    govPoint: 'قراءة نقطة عند عاصمة كل محافظة على شبكة 0.25 درجة، للـ24 ساعة القادمة، وليست توقّعًا لنطاق.',
     govLoading: 'جارٍ قراءة المحافظات…',
     govErr: 'تعذّرت قراءة المحافظات الآن، ولا تُعرض أرقام قديمة مكانها.',
     fcUnavailable: 'تعذّرت قراءة التوقّع الآن، ولا تُعرض أرقام مكانه.',
@@ -224,7 +224,7 @@ const COPY = {
     govSub: 'Temperature, humidity, wind and rain from the same reading, at each governorate capital.',
     humWord: 'humidity',
     probWord: 'rain chance',
-    govPoint: 'A point reading at each governorate capital on a 0.25 degree grid, not a forecast for an area.',
+    govPoint: 'A point reading at each governorate capital on a 0.25 degree grid, for the next 24 hours, not a forecast for an area.',
     govLoading: 'Reading the governorates…',
     govErr: 'The governorate reading is unavailable, and nothing stale is shown in its place.',
     fcUnavailable: 'The forecast reading is unavailable, and no figure is shown in its place.',
@@ -1286,7 +1286,7 @@ export function Monitor({ lang }: { lang: Lang }) {
                   <span className="gname">{lang === 'ar' ? r.g.ar : r.g.en}</span>
                   <span className="grain" dir="ltr">{r.mm === null || r.win === null
                     ? '—'
-                    : <>{r.mm.toFixed(1)}<small> mm{r.prob !== null && r.prob !== undefined ? ` · ${t.probWord} ${Math.round(r.prob)}${lang === 'ar' ? '٪' : '%'}` : ''} · {r.win === 'next' ? t.win24 : t.winNow}</small></>}</span>
+                    : <>{r.mm.toFixed(1)}<small> mm{r.prob !== null && r.prob !== undefined ? ` · ${t.probWord} ${Math.round(r.prob)}${lang === 'ar' ? '٪' : '%'}` : ''}</small></>}</span>
                   <span className="grest" dir="ltr">{r.temp === undefined || r.hum === undefined || r.wind === undefined
                     ? '—'
                     : `${r.temp.toFixed(1)}° · ${t.humWord} ${Math.round(r.hum)}${lang === 'ar' ? '٪' : '%'} · ${Math.round(r.wind)} km/h`}</span>
