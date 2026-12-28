@@ -89,3 +89,20 @@ His addition: a map with the rain areas. So:
   Licence: HydroSHEDS, free and open, cite Lehner & Grill (2013).
 - Shapefile parsing: pyshp/geopandas are NOT installed in the workspace Python. pip is available,
   so install pyshp (pure Python, no GDAL) rather than geopandas.
+
+## Which inputs are derived, and what cannot be re-run (28 Dec)
+The source tree builds from a fresh clone as of 28 December, but two data files are derived and
+two generators cannot be re-run as they stand. This is the list, so the next person does not
+discover it by hitting the same wall:
+- `src/data/govs-eg-map.json` is derived from the tracked `src/data/govs-eg.json`: same 27
+  governorates, same `id`/`name_ar`/`name_en`/`rings` shape the map reads. Copy, not new geometry.
+- `src/data/basins-eg-ids.json` is derived from the tracked `src/data/basins-eg.json`: the 479
+  basin ids, which is what `BasinAny.tsx`, `scripts/wadi-daily.mjs` and `scripts/wadi-watch.mjs`
+  read from it.
+- `scripts/eg_govs.py` reads `/tmp/govgeo.json`, a temporary file that no longer exists. It cannot
+  be re-run until that input is fetched again.
+- `scripts/eg_basins.py` needs geopandas, which is not installed here, and `scripts/eg_basins.mjs`
+  calls it. HydroBASINS itself is still downloadable (see the sources above).
+- `src/lib/skill.ts` and `src/WadiWatch.tsx` were lost with an uncommitted sandbox tree on
+  28 December and rewritten from the live bundle at build 487ece0, so their strings are the live
+  page's strings; treat that bundle as their reference until they are reviewed.
