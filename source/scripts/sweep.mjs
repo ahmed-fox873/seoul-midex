@@ -218,6 +218,95 @@ if (ENGINES.includes('minfont')) {
     webkit: { webprefs: { minimum_font_size: 16, minimum_logical_font_size: 16 } },
   }))
 }
+// The gate measures layout, not a provider.
+//
+// Every country page asks Open-Meteo for its reading at load, and MET Norway if that fails, and asks
+// two satellite services for tiles. A full sweep therefore spent about 1,400 provider locations, and
+// when the provider answered 429 every page sat waiting on it: measured 28 December 2026, 10 seconds
+// per country against 0.3 the day before, with the provider returning X-RateLimit-Remaining: 0. A gate
+// that fails when a third party refuses is measuring the third party.
+//
+// So the providers are answered here, with the same shape and fixed numbers. Every check below runs
+// unchanged, on the same rows and the same text, for the same number of passes; only the weather is
+// invented, and it is invented identically on every pass, which is what a layout gate wants. Tiles are
+// a transparent pixel: no check looks at tile content, and the map container is measured either way.
+const PIXEL = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64')
+
+function stubWeather(url) {
+  const u = new URL(url)
+  const lat = (u.searchParams.get('latitude') || '30').split(',')
+  const lon = (u.searchParams.get('longitude') || '31').split(',')
+  const n = Math.min(lat.length, lon.length)
+  const hourly = (u.searchParams.get('hourly') || '').split(',').filter(Boolean)
+  const current = (u.searchParams.get('current') || '').split(',').filter(Boolean)
+  const daily = (u.searchParams.get('daily') || '').split(',').filter(Boolean)
+  const minutely = (u.searchParams.get('minutely_15') || '').split(',').filter(Boolean)
+  // Anchored on the real clock, so the page's "now" index lands inside the window whenever the gate runs.
+  const startMs = Math.floor(Date.now() / 3600e3) * 3600e3 - 48 * 3600e3
+  const times = Array.from({ length: 96 }, (_, i) => new Date(startMs + i * 3600e3).toISOString().slice(0, 16))
+  const q15 = Array.from({ length: 8 }, (_, i) => new Date(Math.floor(Date.now() / 900e3) * 900e3 + i * 900e3).toISOString().slice(0, 16))
+  const one = (i) => {
+    const o = { latitude: Number(lat[i]), longitude: Number(lon[i]), utc_offset_seconds: 0, timezone: 'UTC' }
+    if (current.length) {
+      o.current = { time: times[48], temperature_2m: 18.4 + (i % 5), relative_humidity_2m: 40 + (i % 7) * 8, wind_speed_10m: 12 + (i % 4) * 5, precipitation: 0, cloud_cover: 25, is_day: 1, wind_direction_10m: 300, weather_code: 1 }
+    }
+    if (hourly.length) {
+      const h = { time: times }
+      for (const f of hourly) {
+        h[f] = times.map((_, k) => {
+          if (f === 'precipitation_probability') return k % 24 === 5 ? 40 : 0
+          if (f === 'cloud_cover') return 25
+          if (f === 'is_day') return 1
+          if (f === 'precipitation') return k % 24 === 5 ? 1.4 : 0
+          return 0
+        })
+      }
+      o.hourly = h
+    }
+    if (daily.length) {
+      o.daily = { time: ['2026-12-28'], sunrise: ['2026-12-28T04:48'], sunset: ['2026-12-28T15:02'] }
+    }
+    if (minutely.length) {
+      const m = { time: q15 }
+      for (const f of minutely) m[f] = q15.map(() => 0)
+      o.minutely_15 = m
+    }
+    return o
+  }
+  const rows = Array.from({ length: n }, (_, i) => one(i))
+  return n === 1 ? rows[0] : rows
+}
+
+function stubMetNo() {
+  const startMs = Math.floor(Date.now() / 3600e3) * 3600e3 - 24 * 3600e3
+  return {
+    type: 'Feature',
+    geometry: { type: 'Point', coordinates: [31.2, 30, 20] },
+    properties: {
+      meta: { updated_at: new Date(startMs + 24 * 3600e3).toISOString().slice(0, 19) + 'Z' },
+      timeseries: Array.from({ length: 72 }, (_, i) => ({
+        time: new Date(startMs + i * 3600e3).toISOString().slice(0, 19) + 'Z',
+        data: {
+          instant: { details: { air_temperature: 18, relative_humidity: 45, wind_speed: 5, precipitation_rate: 0, cloud_area_fraction: 20 } },
+          next_1_hours: { summary: { symbol_code: 'clearsky_day' }, details: { precipitation_amount: 0 } },
+        },
+      })),
+    },
+  }
+}
+
+async function stubProviders(ctx) {
+  await ctx.route('**://api.open-meteo.com/**', (route) => {
+    let body = '{}'
+    try { body = JSON.stringify(stubWeather(route.request().url())) } catch { /* a shape we do not know: answer empty rather than fail the gate */ }
+    return route.fulfill({ status: 200, contentType: 'application/json', body })
+  })
+  await ctx.route('**://api.met.no/**', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(stubMetNo()) }))
+  for (const host of ['**://gibs.earthdata.nasa.gov/**', '**://view.eumetsat.int/**', '**://server.arcgisonline.com/**', '**://*.basemaps.cartocdn.com/**', '**://tile.openstreetmap.org/**']) {
+    await ctx.route(host, (route) => route.fulfill({ status: 200, contentType: 'image/png', body: PIXEL }))
+  }
+}
+
 const failures = []
 const coverage = {}
 let checked = 0
@@ -229,6 +318,7 @@ async function runWidth(width, engine = 'normal') {
       executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'], viewport, isMobile: width < 500, hasTouch: width < 500,
     })
     : await browser.newContext({ viewport, deviceScaleFactor: 1, isMobile: width < 500, hasTouch: width < 500 })
+  await stubProviders(ctx)
   const pages = await Promise.all(Array.from({ length: CONC }, () => ctx.newPage()))
   await Promise.all(pages.map((p) => p.goto(base, { waitUntil: 'load' })))
   const chunk = Math.ceil(countries.length / CONC)
