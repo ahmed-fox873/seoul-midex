@@ -1,0 +1,65 @@
+[
+ {
+  "date": "1994-11-02",
+  "basin_ar": "عزبة التركي",
+  "basin_en": "Ezbet el-Turki",
+  "share": 3.8,
+  "max24": 24.3,
+  "total": 24.3,
+  "window": "1994-11-01..1994-11-05"
+ },
+ {
+  "date": "1996-11-13",
+  "basin_ar": "الشنائنة · البربا",
+  "basin_en": "el-Shana'ina / el-Barba",
+  "share": 1.5,
+  "max24": 0.0,
+  "total": 0.0,
+  "window": "1996-11-12..1996-11-16"
+ },
+ {
+  "date": "1997-03-02",
+  "basin_ar": "غرد الحنيشات · غرد المشروكة",
+  "basin_en": "Ghard el-Huneishat / Ghard el-Mashruka",
+  "share": 3.9,
+  "max24": 3.6,
+  "total": 3.6,
+  "window": "1997-03-01..1997-03-05"
+ },
+ {
+  "date": "1997-10-17",
+  "basin_ar": "العين السخنة",
+  "basin_en": "Ain Sokhna",
+  "share": 0.9,
+  "max24": 1.6,
+  "total": 2.4,
+  "window": "1997-10-16..1997-10-20"
+ },
+ {
+  "date": "1997-12-10",
+  "basin_ar": "العين السخنة",
+  "basin_en": "Ain Sokhna",
+  "share": 1.8,
+  "max24": 1.4,
+  "total": 1.4,
+  "window": "1997-12-09..1997-12-13"
+ },
+ {
+  "date": "2010-01-18",
+  "basin_ar": "العين السخنة",
+  "basin_en": "Ain Sokhna",
+  "share": 1.0,
+  "max24": 0.7,
+  "total": 1.3,
+  "window": "2010-01-17..2010-01-21"
+ },
+ {
+  "date": "2020-03-12",
+  "basin_ar": "العين السخنة",
+  "basin_en": "Ain Sokhna",
+  "share": 3.5,
+  "max24": 39.0,
+  "total": 52.8,
+  "window": "2020-03-11..2020-03-15"
+ }
+]

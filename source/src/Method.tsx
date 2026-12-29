@@ -1,4 +1,5 @@
 import { pct1, skillCaveat, skillLine, useSkill } from './lib/skill'
+import dfoRows from './data/dfo-check.json'
 
 type Lang = 'ar' | 'en'
 
@@ -37,6 +38,14 @@ const C = {
     accSample: 'العينة',
     accCaveat: 'الأرشيف نفسه إعادة تحليل، أي نموذج لا مقياس مطر. المقياس الحقيقي الوحيد على الموقع هو إعادة حادثة الغردقة 2016 على صفحة الحوض.',
     accWhen: 'حُسبت في',
+    dfoH: 'التحقق من أحداث مسجّلة',
+    dfoBody: 'سبعة أحداث مصرية مسجّلة عند Dartmouth Flood Observatory تقع داخل أحواضنا المراقَبة. السجلات من نسخة Zenodo بترخيص CC BY 4.0 (DOI 10.5281/zenodo.19288171)، والموقع نفسه يعلن CC0 للسجلات؛ ومضلّعات الأحداث مأخوذة من صفحات تقارير الأحداث العامة عندهم، ولم يُعَد نشر أي بيانات خام.',
+    dfoCaveat: 'المضلّعات إقليمية وتقريبية، فالتقاطع معناه إن الوادي جوّه منطقة اتسجّل إنها اتغرقت، مش إن الوادي نفسه غرق.',
+    dfoDate: 'التاريخ',
+    dfoBasin: 'الحوض',
+    dfoShare: 'الحوض من مساحة الحدث',
+    dfoRain: 'مطر ERA5 على الحوض، أقصى ٢٤ ساعة',
+    dfoNote: 'مطر الحوض هو إعادة تحليل ERA5 على نقاط داخل الحوض في نافذة الحدث (يوم قبل ويومين بعد)، لا توقّع أرشيفي: أرشيف توقعاتنا لا يصل إلى هذه التواريخ. وERA5 يقلّل أمطار الصحراء الحملية، فالصفر هنا معناه «لا شيء في إعادة التحليل»، لا «لم تمطر».',
     sources: 'المصادر',
     srcBody: 'المطر الحالي والتوقعات: Open-Meteo، ساعات كاملة، UTC. الصور الساتلية: NASA GIBS، GPM IMERG كل 30 دقيقة. حدود الأحواض: HydroBASINS v1.c من HydroSHEDS، وأحواض سيناء من نموذج الارتفاع في AWS Terrain Tiles مع حدود المحافظات من Natural Earth. عواصم المحافظات: OpenStreetMap، علاقات المستوى الإداري 4 ونقطة مركز الإدارة في كل علاقة. الارتفاعات: نموذج Open-Meteo. القاعدة: Esri Dark Gray.',
   },
@@ -74,6 +83,14 @@ const C = {
     accSample: 'Sample',
     accCaveat: 'The archive is itself a reanalysis, a model rather than a rain gauge. The one gauge-anchored check on the site is the 2016 Hurghada replay on its basin page.',
     accWhen: 'Computed',
+    dfoH: 'Checked against recorded events',
+    dfoBody: 'Seven Egyptian events recorded by the Dartmouth Flood Observatory fall inside our watched basins. The records come from the Zenodo version under CC BY 4.0 (DOI 10.5281/zenodo.19288171) and the observatory\'s own site declares CC0 for them; the event polygons come from their public event report pages, and no raw data is redistributed here.',
+    dfoCaveat: 'The polygons are regional and approximate, so an overlap means the wadi lies inside a region recorded as flooded, not that the wadi itself flooded.',
+    dfoDate: 'Date',
+    dfoBasin: 'Basin',
+    dfoShare: 'Basin share of the event',
+    dfoRain: 'ERA5 rain on the basin, max 24 h',
+    dfoNote: 'The basin rain is the ERA5 reanalysis at points inside the basin over the event window (a day before, two days after), not an archived forecast: our forecast archive does not reach these dates. ERA5 under-reads desert convection, so a zero here means nothing in the reanalysis, not that no rain fell.',
     sources: 'Sources',
     srcBody: 'Current rain and forecast: Open-Meteo, hourly, UTC. Satellite imagery: NASA GIBS, GPM IMERG every 30 minutes. Basin boundaries: HydroBASINS v1.c from HydroSHEDS, and the Sinai basins from the AWS Terrain Tiles elevation model with governorate boundaries from Natural Earth. Governorate capitals: OpenStreetMap admin_level 4 relations, admin_centre node of each relation. Elevation: the Open-Meteo elevation model. Basemap: Esri Dark Gray.',
   },
@@ -126,6 +143,22 @@ export default function Method({ lang }: { lang: Lang }) {
           {skill.stale && <p className="mon-note">{lang === 'ar' ? 'هذا القياس أقدم من شهر، فلا يُقرأ كأنه اليوم.' : 'This measurement is more than a month old, so it is not read as today’s.'}</p>}
         </>
       )}
+      <h3 className="meth-h">{t.dfoH}</h3>
+      <p className="meth-p">{t.dfoBody}</p>
+      <p className="mon-note"><strong>{t.dfoCaveat}</strong></p>
+      <div className="dfo-cards">
+        {dfoRows.map((r) => (
+          <div className="dfo-card" key={r.date + r.basin_en}>
+            <div className="dfo-date" dir="ltr">{r.date}</div>
+            <div className="dfo-basin">{lang === 'ar' ? r.basin_ar : r.basin_en}</div>
+            <div className="dfo-nums">
+              <span dir="ltr"><strong>{r.max24.toFixed(1)} mm</strong> <small>{lang === 'ar' ? 'مطر ERA5، أقصى ٢٤ ساعة' : 'ERA5 rain, max 24 h'}</small></span>
+              <span dir="ltr"><strong>{r.share.toFixed(1)}%</strong> <small>{lang === 'ar' ? 'الحوض من مساحة الحدث' : 'basin share of the event'}</small></span>
+            </div>
+          </div>
+        ))}
+      </div>
+      <p className="mon-note">{t.dfoNote}</p>
       <h3 className="meth-h">{t.sources}</h3>
       <p className="mon-note">{t.srcBody}</p>
     </section>

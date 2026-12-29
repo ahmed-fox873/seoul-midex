@@ -3,10 +3,9 @@
 // "</script", so the HTML parser cannot terminate the script early (that failure dumped the
 // whole bundle into the page as text on the live site on 23 Dec).
 import fs from 'node:fs'
-import { execSync } from 'node:child_process'
+import crypto from 'node:crypto'
 const dist = 'dist'
 let html = fs.readFileSync(`${dist}/index.html`, 'utf8')
-const hash = execSync('git rev-parse --short HEAD').toString().trim()
 const js = html.match(/<script[^>]+src="\.\/([^"]+\.js)"[^>]*><\/script>/)
 const css = html.match(/<link[^>]+href="\.\/([^"]+\.css)"[^>]*>/)
 if (!js || !css) throw new Error('expected one bundled js and css in dist/index.html')
@@ -21,6 +20,9 @@ const loader = `<script>
 </script>`
 html = html.replace(js[0], loader)
 html = html.replace(css[0], `<style>\n${cssSrc}\n</style>`)
+// The marker is a hash of the page's own bytes, not the git HEAD hash. With HEAD it stayed the same
+// across uncommitted source edits, so a layout gate measured on one page was accepted for another.
+const hash = crypto.createHash('sha256').update(html).digest('hex').slice(0, 7)
 html = html.replace('<head>', `<head>\n    <!-- build ${hash} · inlined ${new Date().toISOString().slice(0, 19)}Z -->`)
 fs.mkdirSync('dist-inline', { recursive: true })
 fs.writeFileSync('dist-inline/index.html', html)
