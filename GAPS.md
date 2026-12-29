@@ -32,13 +32,13 @@ be mistaken for a claim it cannot support.
 | A cheaper, finer grid | a decision, not work | paid plan vs coarser grid; the arithmetic is in HANDOVER §5 | 2 days after the decision |
 | Water arriving at cities (item four) | not built | city arrival list, travel time from the basin path we already sample, and an honest label for what the ±40% means | 2 weeks, plus his city list |
 | Flood risk and warning | partly sampled (percentiles, records) | a risk index per basin, a warning threshold, and a decision on what "warning" means when we cannot verify an event | 3 weeks after that decision |
-| Millimetre values on the satellite rain layer | blocked on purpose | the class edges are unpublished: the service's GetStyles returns a bare raster symbolizer and the legend has ticks but no numbers. Either the H-SAF PUM yields the ramp or the layer stays a picture with no number on it | 1–2 days if the ramp is found; otherwise it never gets numbers, and that is the honest outcome |
+| Millimetre values on the satellite rain layer | checked 29 December, and it stays a picture | the ramp is not published anywhere we can reach. Checked that day: the PUM (SAF/HSAF/PUM-H60B/H63 v1.3, 1 Nov 2024) documents the data — `rr` in mm/h with `scale_factor = 0.1` — and has no colour table at all; `GetStyles` for `msg_fes:h60b` returns a bare RasterSymbolizer with ContrastEnhancement and zero ColorMapEntries; `GetFeatureInfo` on the layer answers with RED_BAND/GREEN_BAND/BLUE_BAND, the rendered colour and not the value; and the NetCDF behind it sits on an H-SAF FTP that needs an account, which we do not ask for. So the layer keeps its frame time and its credit and carries no number on a tapped dot | closed: no number, and that is the honest outcome |
 | A second source for the model grid | none (province readings have MET Norway) | MET Norway has no grid API; this needs a different provider or our own tiling of it | 1 week |
 | A second source for the satellite frames | none | if EUMETSAT refuses, the layer ages and says so. A second frame source is a real project, not a fallback | 1 week |
 | Security and tamper review | this audit, `SECURITY-AUDIT.md` | the parts GitHub Pages makes impossible (CSP, headers) cannot be fixed there | done, with limits stated |
 | Uptime monitoring | none | a check that the page and its data files answer, once an hour | half a day |
 | Arabic names across 233 countries | from Natural Earth `name_ar` | an audit pass: some are transliterations rather than the name in use | 3 days |
-| The source tarball in the branch | present but older than `source/` | regenerate it from the current tree, or drop it | 1 hour |
+| The source tarball in the branch | regenerated 29 December from the current tree (1.1 MB, 104 entries: src, scripts, data, docs, package files; `public/` and `node_modules` excluded because they are already in the branch) | — | done |
 
 ## Corrections to the list I was given
 
