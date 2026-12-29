@@ -37,7 +37,7 @@ be mistaken for a claim it cannot support.
 | A second source for the satellite frames | none | if EUMETSAT refuses, the layer ages and says so. A second frame source is a real project, not a fallback | 1 week |
 | Security and tamper review | this audit, `SECURITY-AUDIT.md` | the parts GitHub Pages makes impossible (CSP, headers) cannot be fixed there | done, with limits stated |
 | Uptime monitoring | none | a check that the page and its data files answer, once an hour | half a day |
-| Arabic names across 233 countries | from Natural Earth `name_ar` | an audit pass: some are transliterations rather than the name in use | 3 days |
+| Arabic names across 233 countries | audited 29 December against the CLDR Arabic locale: 233/233 have an Arabic name, 195 match CLDR exactly, and all 38 variants are recognised Arabic forms rather than transliterations. No data changed. See `source/docs/arabic-names-audit.md` | — | done |
 | The source tarball in the branch | regenerated 29 December from the current tree (1.1 MB, 104 entries: src, scripts, data, docs, package files; `public/` and `node_modules` excluded because they are already in the branch) | — | done |
 
 ## Corrections to the list I was given
