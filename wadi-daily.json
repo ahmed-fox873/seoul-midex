@@ -1,9 +1,9 @@
 {
  "source": "Open-Meteo 0.25° grid, basin-mean over every cell centre inside the basin polygon",
- "modelTime": "2026-12-29T22:00:00.000Z",
- "readAt": "2026-12-29T22:28:29.563Z",
+ "modelTime": "2026-12-30T01:00:00.000Z",
+ "readAt": "2026-12-30T01:14:09.595Z",
  "thresholdMm": 2,
- "computedAt": "2026-12-29T22:28:33.057Z",
+ "computedAt": "2026-12-30T01:14:12.531Z",
  "count": 60,
  "warnable": 0,
  "warned": 0,
@@ -49,7 +49,7 @@
    "cells": 0,
    "mean": null,
    "max": null,
-   "centre": 0.01,
+   "centre": 0,
    "warned": false,
    "warnable": false
   },
@@ -199,7 +199,7 @@
    "cells": 0,
    "mean": null,
    "max": null,
-   "centre": 0.1,
+   "centre": 0,
    "warned": false,
    "warnable": false
   },
@@ -769,7 +769,7 @@
    "cells": 0,
    "mean": null,
    "max": null,
-   "centre": 0.34,
+   "centre": 0.16,
    "warned": false,
    "warnable": false
   },
@@ -784,7 +784,7 @@
    "cells": 0,
    "mean": null,
    "max": null,
-   "centre": 0.07,
+   "centre": 0,
    "warned": false,
    "warnable": false
   },
@@ -799,7 +799,7 @@
    "cells": 0,
    "mean": null,
    "max": null,
-   "centre": 0.07,
+   "centre": 0,
    "warned": false,
    "warnable": false
   },
@@ -814,7 +814,7 @@
    "cells": 0,
    "mean": null,
    "max": null,
-   "centre": 0.04,
+   "centre": 0,
    "warned": false,
    "warnable": false
   },
@@ -829,7 +829,7 @@
    "cells": 0,
    "mean": null,
    "max": null,
-   "centre": 0.02,
+   "centre": 0,
    "warned": false,
    "warnable": false
   },
@@ -844,7 +844,7 @@
    "cells": 0,
    "mean": null,
    "max": null,
-   "centre": 0.04,
+   "centre": 0,
    "warned": false,
    "warnable": false
   },
@@ -859,7 +859,7 @@
    "cells": 0,
    "mean": null,
    "max": null,
-   "centre": 0.04,
+   "centre": 0,
    "warned": false,
    "warnable": false
   },
@@ -874,7 +874,7 @@
    "cells": 0,
    "mean": null,
    "max": null,
-   "centre": 0.04,
+   "centre": 0,
    "warned": false,
    "warnable": false
   },
@@ -889,7 +889,7 @@
    "cells": 0,
    "mean": null,
    "max": null,
-   "centre": 0.05,
+   "centre": 0,
    "warned": false,
    "warnable": false
   },
