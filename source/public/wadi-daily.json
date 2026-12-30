@@ -1,9 +1,9 @@
 {
  "source": "Open-Meteo 0.25° grid, basin-mean over every cell centre inside the basin polygon",
- "modelTime": "2026-12-30T07:00:00.000Z",
- "readAt": "2026-12-30T07:24:14.517Z",
+ "modelTime": "2026-12-30T10:00:00.000Z",
+ "readAt": "2026-12-30T10:25:14.570Z",
  "thresholdMm": 2,
- "computedAt": "2026-12-30T07:24:19.237Z",
+ "computedAt": "2026-12-30T10:25:21.663Z",
  "count": 60,
  "warnable": 0,
  "warned": 0,
@@ -184,7 +184,7 @@
    "cells": 0,
    "mean": null,
    "max": null,
-   "centre": 0,
+   "centre": 0.02,
    "warned": false,
    "warnable": false
   },
@@ -199,7 +199,7 @@
    "cells": 0,
    "mean": null,
    "max": null,
-   "centre": 0.09,
+   "centre": 0,
    "warned": false,
    "warnable": false
   },
@@ -769,7 +769,7 @@
    "cells": 0,
    "mean": null,
    "max": null,
-   "centre": 0,
+   "centre": 0.27,
    "warned": false,
    "warnable": false
   },
@@ -814,7 +814,7 @@
    "cells": 0,
    "mean": null,
    "max": null,
-   "centre": 0.01,
+   "centre": 0,
    "warned": false,
    "warnable": false
   },
