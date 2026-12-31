@@ -2324,6 +2324,68 @@ PREDICT.essay=[
 
 var FIGK={as:FIG_AS,eu:FIG_EU,pl:FIG_PL,wd:FIG_WD};
 
+(function(){
+ function ch(id){return CH.filter(function(c){return c.id===id})[0]}
+ function addFig(id,obj){var c=ch(id);if(!c)return -1;c.fig=c.fig||[];c.fig.push(obj);return c.fig.length-1}
+ function setAll(id,idx){var c=ch(id);if(!c)return;(c.essay||[]).forEach(function(e){e.fig=idx})}
+
+ var bands=function(rows,title,note){
+  var h='<div style="border:2px solid #26525c;border-radius:10px;overflow:hidden;font-family:inherit">';
+  rows.forEach(function(r){
+   h+='<div style="background:'+r.c+';padding:10px 12px;border-bottom:2px solid #26525c">'+
+      '<div style="font-weight:800;font-size:16px;color:#12262c">'+r.t+'</div>'+
+      '<div style="font-size:14px;color:#243b42;margin-top:3px">'+r.d+'</div></div>';
+  });
+  h+='</div>';
+  if(note)h+='<div style="font-size:14px;color:#4a5b60;margin-top:8px">'+note+'</div>';
+  return h;
+ };
+
+ var i3=addFig(3,{t:'مخطط: نطاقات المناخ في أوروبا من الشمال إلى الجنوب',
+  svg:bands([
+   {c:'#cfe6f2',t:'١) المناخ البارد',d:'شمال إسكندينافا: شتاء طويل قارس، صيف قصير.'},
+   {c:'#d7ecd2',t:'٢) المناخ المعتدل البحري (غرب أوروبا)',d:'أمطار طول العام ومدى حراري صغير بفعل الأطلنطي والتيار الدافيء.'},
+   {c:'#f6ecc0',t:'٣) مناخ وسط أوروبا القاري',d:'مدى حراري كبير: صيف حار وشتاء بارد، أمطار صيفية.'},
+   {c:'#f7d9bd',t:'٤) مناخ البحر المتوسط (الجنوب)',d:'صيف حار جاف وشتاء دافيء ممطر.'}
+  ],'','كل ما نتجه جنوبًا ترتفع الحرارة، وكل ما نتجه شرقًا يزيد التطرف ويقل أثر البحر.')});
+ setAll(3,i3);
+
+ var i4=addFig(4,{t:'مخطط: محورا الكثافة السكانية في أوروبا',
+  svg:'<div style="border:2px solid #26525c;border-radius:10px;padding:12px;background:#f4f9f7">'+
+   '<div style="font-weight:800;font-size:16px;color:#12262c;margin-bottom:6px">المحور الغربي</div>'+
+   '<div style="height:16px;border-radius:8px;background:linear-gradient(90deg,#b3261e,#d2691e,#c9b48a)"></div>'+
+   '<div style="font-size:14px;color:#243b42;margin:4px 0 14px">من جنوب بريطانيا إلى شمال إيطاليا: أعلى كثافة في القارة (صناعة ومدن وموانئ).</div>'+
+   '<div style="font-weight:800;font-size:16px;color:#12262c;margin-bottom:6px">المحور الشرقي</div>'+
+   '<div style="height:16px;border-radius:8px;background:linear-gradient(90deg,#c9b48a,#d2691e,#b3261e)"></div>'+
+   '<div style="font-size:14px;color:#243b42;margin-top:4px">محور صناعي شرقي على الفحم والحديد (الدونباس وحوض الفولجا).</div>'+
+   '<div style="font-size:14px;color:#4a5b60;margin-top:10px">أقل الكثافة: شمال إسكندينافا وأيسلندا والجبال الباردة.</div></div>'});
+ setAll(4,i4);
+
+ var i9=addFig(9,{t:'مخطط: توزيع السكان في آسيا',
+  svg:bands([
+   {c:'#f3d2c8',t:'جنوب وشرق آسيا: أعلى كثافة',d:'الصين والهند وإندونيسيا وباكستان وبنغلاديش — سهول فيضية وموسميات وزراعة كثيفة.'},
+   {c:'#f6ecc0',t:'وسط وغرب آسيا: كثافة متوسطة إلى منخفضة',d:'هضاب إيران والأناضول وشبه الجزيرة العربية — جفاف وقلة مياه.'},
+   {c:'#cfe6f2',t:'شمال آسيا: أقل كثافة',d:'سيبيريا — برودة قارسة وتجمد طويل، سكان على الأنهار ومناطق التعدين.'}
+  ],'','آسيا نحو ٤٨٠٧ ملايين نسمة أي ٥٩.٧٦٪ من سكان العالم، ومعظمهم في الجنوب والشرق.')});
+ setAll(9,i9);
+
+ var i2=addFig(2,{t:'خريطة الكتاب: بنية أوروبا وسطحها',
+  svg:'<img style="width:100%;height:auto;border-radius:8px;display:block" src="'+FIG_EU+'" alt="خريطة أوروبا الطبيعية">'});
+ setAll(2,i2);
+
+ var i5=addFig(5,{t:'خريطة الكتاب: أوروبا (مواقع الإنتاج والنقل)',
+  svg:'<img style="width:100%;height:auto;border-radius:8px;display:block" src="'+FIG_EU+'" alt="خريطة أوروبا الطبيعية">'});
+ setAll(5,i5);
+
+ var i6=addFig(6,{t:'خريطة الكتاب: قارة آسيا الطبيعية',
+  svg:'<img style="width:100%;height:auto;border-radius:8px;display:block" src="'+FIG_AS+'" alt="خريطة آسيا الطبيعية">'});
+ setAll(6,i6);
+})();
+(function(){
+ var c=CH.filter(function(x){return x.id===7})[0];
+ (c.essay||[]).forEach(function(e,i){if(e.fig===null||e.fig===undefined)e.fig=(i%2)});
+})();
+
 </script>
 <script>(function(){
 var S=JSON.parse(localStorage.getItem('nadia2')||'{}');
