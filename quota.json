@@ -1,6 +1,6 @@
 {
  "provider": "open-meteo",
  "limit": "daily",
- "clearedAt": "2026-12-31T04:15:16.487Z",
+ "clearedAt": "2026-12-31T07:26:18.734Z",
  "note": "The allowance answered this run; no limit was hit."
 }
