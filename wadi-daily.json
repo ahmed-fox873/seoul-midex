@@ -1,9 +1,9 @@
 {
  "source": "Open-Meteo 0.25° grid, basin-mean over every cell centre inside the basin polygon",
- "modelTime": "2027-01-01T01:00:00.000Z",
- "readAt": "2027-01-01T01:18:46.250Z",
+ "modelTime": "2027-01-01T04:00:00.000Z",
+ "readAt": "2027-01-01T04:27:14.915Z",
  "thresholdMm": 2,
- "computedAt": "2027-01-01T01:18:57.143Z",
+ "computedAt": "2027-01-01T04:27:18.290Z",
  "count": 60,
  "warnable": 0,
  "warned": 0,
@@ -769,7 +769,7 @@
    "cells": 0,
    "mean": null,
    "max": null,
-   "centre": 0.09,
+   "centre": 0,
    "warned": false,
    "warnable": false
   },
